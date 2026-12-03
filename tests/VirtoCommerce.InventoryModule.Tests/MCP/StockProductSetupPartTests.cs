@@ -384,27 +384,55 @@ public class StockProductSetupPartTests
         Assert.Empty(plan.Changes);
     }
 
-    // The stock's column holds 16 digits before the point: a larger quantity refuses its row, rather than failing the save
-    // of the whole call; the section's shape names the limit.
+    // An error that several entries of a row meet is named once: a store without centers, or entries without a center in a
+    // store without a main one. Different errors are each named.
+    [Theory]
+    [InlineData(StoreZ, """[ { "quantity": 1 }, { "quantity": 2, "fulfillment_center_id": "fc-main" } ]""",
+        new[] { "Store 'store-z' sells from no fulfillment center: a store administrator links one to it in its setup." })]
+    [InlineData(StoreV, """[ { "quantity": 1 }, { "quantity": 2 } ]""",
+        new[] { "Store 'store-v' has no main fulfillment center: name one of its centers in fulfillment_center_id. Its centers: 'fc-extra' (New York Branch)." })]
+    [InlineData(StoreV, """[ { "quantity": 1 }, { "quantity": 2, "fulfillment_center_id": "fc-main" }, { "quantity": 3 } ]""",
+        new[]
+        {
+            "Store 'store-v' has no main fulfillment center: name one of its centers in fulfillment_center_id. Its centers: 'fc-extra' (New York Branch).",
+            "Fulfillment center 'fc-main' is not one of store 'store-v''s centers, so its stock would not count for the store's customers. The store's " +
+                "centers: 'fc-extra' (New York Branch). A store administrator links a center to the store in its setup.",
+        })]
+    public async Task PlanAsync_AnErrorSeveralEntriesMeet_IsNamedOnce(string storeId, string stockJson, string[] expected)
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        var row = CreateRow(1, Product("p1"), stockJson);
+
+        // Act
+        var plan = (await PlanAsync(CreatePart(data), CreateContext(data, storeId, row.Product), row))[0];
+
+        // Assert
+        Assert.Equal(expected, plan.Errors);
+        Assert.Empty(plan.Changes);
+    }
+
+    // The product index and the storefront read a product's stock as an int: a larger quantity refuses its row, rather than
+    // being indexed as a negative number; the section's shape names the limit.
     [Fact]
-    public async Task PlanAsync_AQuantityTheStockColumnCannotHold_IsRefused()
+    public async Task PlanAsync_AQuantityTheIndexCannotHold_IsRefused()
     {
         // Arrange
         var data = new InventorySetupTestData();
         var part = CreatePart(data);
-        var largest = CreateRow(1, Product("p1"), """[ { "quantity": 9999999999999999 } ]""");
-        var larger = CreateRow(2, Product("p2"), """[ { "quantity": 10000000000000000 } ]""");
+        var largest = CreateRow(1, Product("p1"), """[ { "quantity": 2147483647 } ]""");
+        var larger = CreateRow(2, Product("p2"), """[ { "quantity": 2147483648 } ]""");
 
         // Act
         var plans = await PlanAsync(part, CreateContext(data, StoreX, largest.Product, larger.Product), largest, larger);
 
         // Assert
         Assert.Empty(plans[0].Errors);
-        Assert.Equal(9999999999999999L, Assert.Single(plans[0].Stock).InStockQuantity);
-        Assert.Equal(["The stock in the main center 'Chicago Branch' is 10000000000000000: the quantity in stock is at most 9999999999999999."],
+        Assert.Equal(2147483647L, Assert.Single(plans[0].Stock).InStockQuantity);
+        Assert.Equal(["The stock in the main center 'Chicago Branch' is 2147483648: the quantity in stock is at most 2147483647."],
             plans[1].Errors);
         Assert.Empty(plans[1].Stock);
-        Assert.Contains("from 0 to 9999999999999999", part.SectionType.GetCustomAttribute<DescriptionAttribute>()?.Description);
+        Assert.Contains("from 0 to 2147483647", part.SectionType.GetCustomAttribute<DescriptionAttribute>()?.Description);
     }
 
     // A refused row is the row's own: the others are planned.

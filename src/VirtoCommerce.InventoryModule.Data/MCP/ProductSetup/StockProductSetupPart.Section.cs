@@ -129,7 +129,7 @@ public partial class StockProductSetupPart
         {
             if (entry == null)
             {
-                plan.Errors.Add("A stock entry is an object: { \"quantity\": 60, \"fulfillment_center_id\": \"...\" }.");
+                AddError(plan, "A stock entry is an object: { \"quantity\": 60, \"fulfillment_center_id\": \"...\" }.");
                 continue;
             }
 
@@ -143,7 +143,7 @@ public partial class StockProductSetupPart
 
             if (entry.Quantity == null || entry.Quantity < 0)
             {
-                plan.Errors.Add(entry.Quantity == null
+                AddError(plan, entry.Quantity == null
                     ? $"The stock in {center} has no quantity: send the quantity in stock."
                     : $"The stock in {center} is {entry.Quantity}: the quantity in stock is 0 or more.");
                 continue;
@@ -151,13 +151,13 @@ public partial class StockProductSetupPart
 
             if (entry.Quantity > MaxQuantity)
             {
-                plan.Errors.Add($"The stock in {center} is {entry.Quantity}: the quantity in stock is at most {MaxQuantity}.");
+                AddError(plan, $"The stock in {center} is {entry.Quantity}: the quantity in stock is at most {MaxQuantity}.");
                 continue;
             }
 
             if (result.Any(x => x.CenterId.EqualsIgnoreCase(centerId)))
             {
-                plan.Errors.Add($"Two quantities for {center}: a row has one per fulfillment center.");
+                AddError(plan, $"Two quantities for {center}: a row has one per fulfillment center.");
                 continue;
             }
 
@@ -174,7 +174,7 @@ public partial class StockProductSetupPart
 
         if (centerIds.Count == 0)
         {
-            plan.Errors.Add($"Store '{store.Id}' sells from no fulfillment center: a store administrator links one to it in its setup.");
+            AddError(plan, $"Store '{store.Id}' sells from no fulfillment center: a store administrator links one to it in its setup.");
             return null;
         }
 
@@ -182,14 +182,14 @@ public partial class StockProductSetupPart
 
         if (named == null && string.IsNullOrEmpty(centerId))
         {
-            plan.Errors.Add($"Store '{store.Id}' has no main fulfillment center: name one of its centers in fulfillment_center_id. " +
+            AddError(plan, $"Store '{store.Id}' has no main fulfillment center: name one of its centers in fulfillment_center_id. " +
                 $"Its centers: {ListCenters(store, centerIds, names)}.");
             return null;
         }
 
         if (centerId == null)
         {
-            plan.Errors.Add($"Fulfillment center '{named}' is not one of store '{store.Id}''s centers, so its stock would not count for the " +
+            AddError(plan, $"Fulfillment center '{named}' is not one of store '{store.Id}''s centers, so its stock would not count for the " +
                 $"store's customers. The store's centers: {ListCenters(store, centerIds, names)}. A store administrator links a center to the " +
                 "store in its setup.");
             return null;
@@ -197,12 +197,21 @@ public partial class StockProductSetupPart
 
         if (!names.ContainsKey(centerId))
         {
-            plan.Errors.Add($"Fulfillment center '{centerId}' of store '{store.Id}' does not exist: a store administrator corrects the store's " +
+            AddError(plan, $"Fulfillment center '{centerId}' of store '{store.Id}' does not exist: a store administrator corrects the store's " +
                 "centers in its setup.");
             return null;
         }
 
         return centerId;
+    }
+
+    // An error is the row's once: several entries can meet the same one, such as a store that sells from no center.
+    protected virtual void AddError(StockPartPlan plan, string error)
+    {
+        if (!plan.Errors.Contains(error))
+        {
+            plan.Errors.Add(error);
+        }
     }
 
     // The new quantity of one center; equal to the current one, nothing changes.

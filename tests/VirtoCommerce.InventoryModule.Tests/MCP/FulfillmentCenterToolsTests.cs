@@ -227,6 +227,52 @@ public class FulfillmentCenterToolsTests
         Assert.Equal(["save center dist-a Dist A"], data.Writes);
     }
 
+    // A region belongs to its country: a center moved to another country loses the old country's region, and the preview
+    // says so; a region the call names is the center's new one.
+    [Theory]
+    [InlineData(null, "address.region: Texas -> null", null)]
+    [InlineData("Bayern", "address.region: Texas -> Bayern", "Bayern")]
+    public async Task SetUp_AnotherCountry_ClearsTheOldCountrysRegion_UnlessTheCallNamesOne(string region, string expectedChange, string expectedRegion)
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        data.Centers[0].Address.RegionId = "TX";
+        data.Centers[0].Address.RegionName = "Texas";
+        await using var harness = CreateHarness(data);
+        var arguments = new { center = new { id = MainCenter, address = new { country_code = "DEU", region } } };
+
+        // Act
+        var dryRun = await CallAsync(harness, CenterManagerOfStoreX(), SetUp, arguments);
+        var approved = await CallAsync(harness, CenterManagerOfStoreX(), SetUp, arguments, _approved);
+
+        // Assert
+        Assert.Equal(["address.country_code: USA -> DEU", expectedChange], ChangesWithFrom(dryRun.Json));
+        Assert.True(approved.Succeeded, approved.Error);
+        var address = data.Centers.Single(x => x.Id == MainCenter).Address;
+        Assert.Equal(("DEU", "Germany", (string)null, expectedRegion),
+            (address.CountryCode, address.CountryName, address.RegionId, address.RegionName));
+    }
+
+    // A country code in another case is the same country: the region stays.
+    [Fact]
+    public async Task SetUp_TheSameCountryInAnotherCase_KeepsTheRegion()
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        var stored = data.Centers[0].Address;
+        (stored.CountryCode, stored.RegionId, stored.RegionName) = ("usa", "TX", "Texas");
+        await using var harness = CreateHarness(data);
+
+        // Act
+        var result = await CallAsync(harness, CenterManagerOfStoreX(), SetUp, new { center = new { id = MainCenter, address = new { country_code = "USA" } } }, _approved);
+
+        // Assert
+        Assert.True(result.Succeeded, result.Error);
+        Assert.Equal(["address.country_code: usa -> USA"], ChangesWithFrom(result.Json));
+        var address = data.Centers.Single(x => x.Id == MainCenter).Address;
+        Assert.Equal(("USA", "TX", "Texas"), (address.CountryCode, address.RegionId, address.RegionName));
+    }
+
     // An existing center changes in the fields the call names; the change reaches every store that sells from it, which the
     // approved run counts.
     [Fact]

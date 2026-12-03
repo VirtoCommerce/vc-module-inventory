@@ -195,8 +195,9 @@ public class FulfillmentCenterPlanner(
         PlanText(plan, errors, "address.postal_code", address.PostalCode, requested.PostalCode, required: true, MaxPostalCodeLength, x => address.PostalCode = x);
         PlanText(plan, errors, "address.phone", address.Phone, requested.Phone, required: false, MaxPhoneLength, x => address.Phone = x);
         PlanText(plan, errors, "address.email", address.Email, requested.Email, required: false, MaxEmailLength, x => address.Email = x);
+        var countryCode = address.CountryCode;
         await PlanCountryAsync(plan, errors, address, requested.CountryCode);
-        await PlanRegionAsync(plan, errors, address, requested.Region);
+        await PlanRegionAsync(plan, errors, address, GetPlannedRegion(requested, countryCode, address));
 
         // A required field the call names has its own error when it is wrong.
         var missing = new[]
@@ -246,6 +247,18 @@ public class FulfillmentCenterPlanner(
             address.CountryCode = country.Id;
             address.CountryName = country.Name;
         }
+    }
+
+    // The region to plan: the one the call names. A region belongs to its country, so a call that moves the center to
+    // another country and names none clears the old country's region: "".
+    protected virtual string GetPlannedRegion(FulfillmentCenterAddress requested, string previousCountryCode, Address address)
+    {
+        if (requested.Region != null || address.CountryCode.EqualsIgnoreCase(previousCountryCode))
+        {
+            return requested.Region;
+        }
+
+        return string.Empty;
     }
 
     // One of the platform's regions of the country, by its code or name, when the platform has regions for it; any text

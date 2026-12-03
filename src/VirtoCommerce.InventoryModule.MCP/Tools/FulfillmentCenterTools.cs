@@ -87,6 +87,7 @@ public class FulfillmentCenterTools(
         "description?, address: { line1, line2?, city, region?, postal_code, country_code, phone?, email? } }: with the id of an existing " +
         "center it changes the fields the call names and keeps the others; otherwise it creates a center, with the id given, if any. A new " +
         "center needs name, line1, city, postal_code and country_code (ISO 3166-1 alpha-3, such as USA). \"\" clears an optional field. " +
+        "A country_code of another country clears region, unless the call sends one. " +
         "With store_id and link the center serves that store: main makes it the store's main center, where a product row's stock goes " +
         "when it names no center; additional adds it to the store's other centers. Linking changes the store, so it needs store:update " +
         "for it. Call it with dryRun first. The change is submitted for approval: tell the user an approver must approve it.")]

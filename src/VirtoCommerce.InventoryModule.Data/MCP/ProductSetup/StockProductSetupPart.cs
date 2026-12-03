@@ -31,9 +31,10 @@ public partial class StockProductSetupPart(
 {
     public const string PartName = "stock";
 
-    // The largest quantity in stock a save takes: the Inventory table's InStockQuantity column is a decimal(18,2), so its
-    // largest whole number has 16 digits.
-    public const long MaxQuantity = 9_999_999_999_999_999;
+    // The largest quantity in stock a save takes. The Inventory table's column holds more, but the product index
+    // (ProductAvailabilityDocumentBuilder) and the storefront's promotions (X-Catalog's ProductPromoEntry) read a product's
+    // stock as an int: a larger quantity would be indexed, and seen by promotions, as a negative number.
+    public const long MaxQuantity = int.MaxValue;
 
     // Stock rows per search page: at the criteria's default of 20, every 20 rows would cost a search, a count and a load.
     private const int SearchPageSize = 1000;
