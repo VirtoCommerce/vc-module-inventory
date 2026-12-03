@@ -31,6 +31,9 @@ public partial class StockProductSetupPart(
 {
     public const string PartName = "stock";
 
+    // Stock rows per search page: at the criteria's default of 20, every 20 rows would cost a search, a count and a load.
+    private const int SearchPageSize = 1000;
+
     public static class FindingIds
     {
         public const string None = "stock-none";
@@ -234,6 +237,7 @@ public partial class StockProductSetupPart(
         var criteria = AbstractTypeFactory<InventorySearchCriteria>.TryCreateInstance();
         criteria.ProductIds = productIds.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         criteria.FulfillmentCenterIds = centerIds?.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        criteria.Take = SearchPageSize;
 
         return await inventorySearchService.SearchAllAsync(criteria, clone);
     }

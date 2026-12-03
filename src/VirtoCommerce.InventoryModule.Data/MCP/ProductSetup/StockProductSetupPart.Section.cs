@@ -8,7 +8,6 @@ using VirtoCommerce.InventoryModule.Core.Model;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.StoreModule.Core.Model;
-using InventoryPermissions = VirtoCommerce.InventoryModule.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.InventoryModule.Data.MCP.ProductSetup;
 
@@ -29,7 +28,7 @@ public partial class StockProductSetupPart
         // Rows without a stock section read nothing: most rows of a large call change other parts only.
         if (!rows.Any(x => x.GetSection(Name) is StockProductSection))
         {
-            return plans.Cast<McpSetupPartPlan>().ToList();
+            return [.. plans];
         }
 
         var centerIds = storeCenters.GetCenterIds(store);
@@ -61,7 +60,7 @@ public partial class StockProductSetupPart
 
         await AddReachWarningsAsync(store, plans, names);
 
-        return plans.Cast<McpSetupPartPlan>().ToList();
+        return [.. plans];
     }
 
     // Saves the planned quantities on the stock as it is now: a save writes every field of a stock row, and orders may have
@@ -151,7 +150,7 @@ public partial class StockProductSetupPart
     // The store's spelling of the entry's center, or null with the error that refuses the row.
     protected virtual string ResolveCenter(Store store, IList<string> centerIds, IDictionary<string, string> names, StockSectionEntry entry, StockPartPlan plan)
     {
-        var named = string.IsNullOrWhiteSpace(entry.FulfillmentCenterId) ? null : entry.FulfillmentCenterId.Trim();
+        var named = entry.FulfillmentCenterId.WhiteSpaceToNull()?.Trim();
 
         if (centerIds.Count == 0)
         {
@@ -197,7 +196,7 @@ public partial class StockProductSetupPart
         }
 
         plan.AddChange($"stock.{centerId}.quantity", existing?.InStockQuantity, quantity);
-        plan.RequirePermission(InventoryPermissions.Update);
+        plan.RequirePermission(Permissions.Update);
         plan.Stock.Add(CreateStock(row, centerId, quantity));
     }
 

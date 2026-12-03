@@ -46,7 +46,7 @@ public class InventorySetupTestData
 
     public List<InventoryInfo> Inventories { get; } = [];
 
-    // Every write the services were asked for, in order: "save stock p1 fc-main 60", "save center Dallas Branch".
+    // Every write the services were asked for, in order: "save stock p1 fc-main 60", "save center fc-new-5 Dallas Branch".
     public List<string> Writes { get; } = [];
 
     // How the stock was searched, in order.
@@ -78,11 +78,6 @@ public class InventorySetupTestData
         Inventories.Add(stock);
 
         return stock;
-    }
-
-    public InventoryInfo FindStock(string productId, string centerId)
-    {
-        return Inventories.FirstOrDefault(x => x.ProductId == productId && x.FulfillmentCenterId == centerId);
     }
 
     public static CatalogProduct Product(string id, bool? tracksStock = true, int? minQuantity = null)

@@ -44,7 +44,7 @@ public class FulfillmentCenterToolsTests
         var visible = harness.GetVisibleToolNames(McpTestUser.WithPermissions("user", permissions.Split(',')));
 
         // Assert
-        Assert.Equal(expected.Split(',', System.StringSplitOptions.RemoveEmptyEntries), visible.OrderBy(x => x));
+        Assert.Equal(expected.Split(',', System.StringSplitOptions.RemoveEmptyEntries), visible);
     }
 
     // Each center names the stores the user may read that sell from it, and counts the others; a store's returns center

@@ -13,6 +13,7 @@ using VirtoCommerce.InventoryModule.Core.Model;
 using VirtoCommerce.InventoryModule.Core.Model.Search;
 using VirtoCommerce.InventoryModule.Core.Services;
 using VirtoCommerce.InventoryModule.Data.MCP;
+using VirtoCommerce.InventoryModule.Data.MCP.StoreSetup;
 using VirtoCommerce.InventoryModule.MCP.Models;
 using VirtoCommerce.InventoryModule.MCP.Services;
 using VirtoCommerce.MCP.Core;
@@ -67,7 +68,7 @@ public class FulfillmentCenterTools(
         var store = string.IsNullOrWhiteSpace(store_id) ? null : await access.GetReadableStoreAsync(user, store_id.Trim());
 
         var criteria = AbstractTypeFactory<FulfillmentCenterSearchCriteria>.TryCreateInstance();
-        criteria.Keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+        criteria.Keyword = keyword.WhiteSpaceToNull()?.Trim();
         criteria.Sort = nameof(FulfillmentCenter.Name);
 
         // A platform has few centers: every one that matches is read, so the store's own can come first.
@@ -197,8 +198,8 @@ public class FulfillmentCenterTools(
     // The store and the link, both or neither. Linking changes the store: store:update for it, as a store administrator has.
     protected virtual async Task<(Store Store, string Link)> GetStoreLinkAsync(ClaimsPrincipal user, string storeId, string link)
     {
-        var id = string.IsNullOrWhiteSpace(storeId) ? null : storeId.Trim();
-        var kind = string.IsNullOrWhiteSpace(link) ? null : link.Trim().ToLowerInvariant();
+        var id = storeId.WhiteSpaceToNull()?.Trim();
+        var kind = link.WhiteSpaceToNull()?.Trim().ToLowerInvariant();
 
         if (id == null && kind == null)
         {
@@ -219,10 +220,10 @@ public class FulfillmentCenterTools(
 
         if (!access.CanUpdateStore(user, store.Id))
         {
-            var field = kind == FulfillmentCenterPlanner.MainLink ? "main_fulfillment_center_id" : "additional_fulfillment_center_ids";
+            var field = kind == FulfillmentCenterPlanner.MainLink ? InventoryStoreSetupPart.MainCenterField : InventoryStoreSetupPart.AdditionalCentersField;
 
             throw new McpForbiddenException($"Linking a center changes the store: it needs {StorePermissions.Update} for store '{store.Id}'. " +
-                $"A store administrator links it with apply_store_setup, basics.{field}.");
+                $"A store administrator links it with apply_store_setup, {field}.");
         }
 
         return (store, kind);

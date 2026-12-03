@@ -33,9 +33,6 @@ namespace VirtoCommerce.InventoryModule.Tests.MCP;
 // center, as InventoryServiceImpl does.
 public static class InventorySetupTestContext
 {
-    // The permissions of the catalog manager's role that the fulfillment center tools need (design section 9).
-    public static readonly string[] CenterManagerPermissions = ["inventory:fulfillment:read", "inventory:fulfillment:edit", "store:read"];
-
     // A section is read as Catalog's row reader reads it: the names the agent writes, an unknown field refused.
     public static readonly JsonSerializerOptions ReadOptions = new(McpSerialization.Options)
     {

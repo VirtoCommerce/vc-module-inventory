@@ -5,7 +5,7 @@ using VirtoCommerce.StoreModule.Core.Model;
 
 namespace VirtoCommerce.InventoryModule.MCP.Models;
 
-// What set_up_fulfillment_center would change: the center as planned, a copy, and the store with its link, a copy too.
+// What set_up_fulfillment_center would change: the center as planned, a copy, and the store to link it to, as read.
 public class FulfillmentCenterPlan
 {
     public FulfillmentCenter Center { get; set; }
@@ -15,7 +15,7 @@ public class FulfillmentCenterPlan
     // The center's fields that change.
     public IList<McpFieldChange> CenterChanges { get; set; } = [];
 
-    // The store the center is linked to, as planned, when the link changes it; otherwise null.
+    // The store the center is linked to, as read, when the link changes it; otherwise null.
     public Store Store { get; set; }
 
     // "main" or "additional", when a store is named.

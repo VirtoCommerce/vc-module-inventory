@@ -5,6 +5,7 @@ using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Extensions;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.StoreModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Security;
 using VirtoCommerce.StoreModule.Core.Services;
 using StorePermissions = VirtoCommerce.StoreModule.Core.ModuleConstants.Security.Permissions;
 
@@ -15,7 +16,7 @@ namespace VirtoCommerce.InventoryModule.MCP.Services;
 // them. A store: Store's rule, store:read (store:update to change it) granted globally or for the store (StoreSelectedScope).
 public class InventoryAccess(IStoreService storeService)
 {
-    public const string StoreScopeType = "StoreSelectedScope";
+    public const string StoreScopeType = nameof(StoreSelectedScope);
 
     // The store, with McpForbiddenException when the user may not read it.
     public virtual async Task<Store> GetReadableStoreAsync(ClaimsPrincipal user, string storeId)

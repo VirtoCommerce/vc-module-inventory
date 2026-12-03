@@ -11,7 +11,7 @@ namespace VirtoCommerce.InventoryModule.Data.MCP;
 
 // The fulfillment centers a store sells from, as the storefront counts stock: the store's main center and its additional
 // ones (X-Catalog's ExpProduct.ApplyStoreInventories, X-Cart's CartProduct.ApplyInventories). Its returns centers do not
-// count. The stock of a product's row, the product check and the store's readiness rule all use it.
+// count. The stock of a product's row, the product check and the fulfillment center tools all use it.
 public class StoreCenters(IStoreSearchService storeSearchService)
 {
     // The store's main center first, then its additional ones, each once, as the store spells them.

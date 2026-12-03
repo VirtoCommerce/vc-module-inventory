@@ -335,7 +335,7 @@ public class FulfillmentCenterPlanner(
 
         if (link == MainLink)
         {
-            if (centerId != null && centerId.EqualsIgnoreCase(store.MainFulfillmentCenterId))
+            if (storeCenters.IsMainCenter(store, centerId))
             {
                 return;
             }
@@ -352,7 +352,7 @@ public class FulfillmentCenterPlanner(
         }
         else
         {
-            if (centerId != null && (centerId.EqualsIgnoreCase(store.MainFulfillmentCenterId) || additional.ContainsIgnoreCase(centerId)))
+            if (storeCenters.FindCenterId(store, centerId) != null)
             {
                 return;
             }
@@ -373,7 +373,7 @@ public class FulfillmentCenterPlanner(
 
         var additional = store.AdditionalFulfillmentCenterIds?.ToList() ?? [];
 
-        if (!additional.ContainsIgnoreCase(centerId) && !centerId.EqualsIgnoreCase(store.MainFulfillmentCenterId))
+        if (storeCenters.FindCenterId(store, centerId) == null)
         {
             additional.Add(centerId);
         }
@@ -459,6 +459,6 @@ public class FulfillmentCenterPlanner(
     // A trimmed text, or null for an empty one.
     protected static string Clean(string value)
     {
-        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return value.WhiteSpaceToNull()?.Trim();
     }
 }
