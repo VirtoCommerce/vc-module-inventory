@@ -16,6 +16,7 @@
   <ItemGroup>
     
     <PackageReference Include="VirtoCommerce.Platform.Data" Version="3.1101.0" />
+    <PackageReference Include="VirtoCommerce.StoreModule.Core" Version="3.1015.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.InventoryModule.Core\VirtoCommerce.InventoryModule.Core.csproj" />

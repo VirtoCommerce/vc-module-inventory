@@ -3,6 +3,7 @@ using System.Linq;
 using VirtoCommerce.CatalogModule.Core.Model;
 using VirtoCommerce.InventoryModule.Core.Model;
 using VirtoCommerce.InventoryModule.Core.Model.Search;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.StoreModule.Core.Model;
 
 namespace VirtoCommerce.InventoryModule.Tests.MCP;
@@ -60,7 +61,7 @@ public class InventorySetupTestData
 
     public Store GetStore(string id)
     {
-        return (Store)Stores.First(x => x.Id == id).Clone();
+        return Stores.First(x => x.Id == id).CloneTyped();
     }
 
     public InventoryInfo AddStock(string productId, string centerId, long inStock, long reserved = 0, bool backorder = false, bool preorder = false)

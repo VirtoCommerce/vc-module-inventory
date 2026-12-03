@@ -3,8 +3,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
-using VirtoCommerce.InventoryModule.Core.MCP.ProductSetup;
-using VirtoCommerce.InventoryModule.Data.MCP.ProductSetup;
 using VirtoCommerce.MCP.Core.Models;
 using Xunit;
 using static VirtoCommerce.InventoryModule.Tests.MCP.InventorySetupTestContext;
@@ -180,6 +178,25 @@ public class StockProductSetupPartTests
         Assert.Empty(findings);
     }
 
+    // The cart judges the backorder of the one row it picks: the main center's while it holds some to sell, otherwise the
+    // one that holds the most. A backorder in another of the store's centers does not lift the minimum.
+    [Theory]
+    [InlineData(3, 0, true)]
+    [InlineData(0, 3, false)]
+    public async Task CheckAsync_BelowTheMinimum_OnlyTheCartsRowsBackorderCounts(long main, long extraWithBackorder, bool expected)
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        data.AddStock("p1", MainCenter, main);
+        data.AddStock("p1", ExtraCenter, extraWithBackorder, backorder: true);
+
+        // Act
+        var findings = await CreatePart(data).CheckAsync(CreateContext(data, StoreX, Product("p1", minQuantity: 5)));
+
+        // Assert
+        Assert.Equal(expected ? "stock-below-min-quantity" : "", string.Join(", ", findings.Select(x => x.Id)));
+    }
+
     // Criterion 32: stock held only by centers the store does not sell from is named, with the quantities and the store's
     // own centers.
     [Fact]
@@ -220,6 +237,24 @@ public class StockProductSetupPartTests
         // Assert
         Assert.Equal(expected, findings.Any(x => x.Id == "stock-in-other-centers" && x.ObjectId == "p1"));
         Assert.DoesNotContain(findings, x => x.Id == "stock-in-other-centers" && x.ObjectId == "p2");
+    }
+
+    // A backorder or a preorder in the store's centers sells the product without stock: stock held elsewhere is no finding.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CheckAsync_OtherCenters_NotNamedWhileTheStoreCentersAllowOrdersWithoutStock(bool backorder, bool preorder)
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        data.AddStock("p1", MainCenter, 0, backorder: backorder, preorder: preorder);
+        data.AddStock("p1", OtherCenter, 40);
+
+        // Act
+        var findings = await CreatePart(data).CheckAsync(CreateContext(data, StoreX, Product("p1")));
+
+        // Assert
+        Assert.Empty(findings.Select(x => x.Id));
     }
 
     // A store's returns center is none of its selling centers.
@@ -347,6 +382,29 @@ public class StockProductSetupPartTests
         // Assert
         Assert.Equal([expected], plan.Errors);
         Assert.Empty(plan.Changes);
+    }
+
+    // The stock's column holds 16 digits before the point: a larger quantity refuses its row, rather than failing the save
+    // of the whole call; the section's shape names the limit.
+    [Fact]
+    public async Task PlanAsync_AQuantityTheStockColumnCannotHold_IsRefused()
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        var part = CreatePart(data);
+        var largest = CreateRow(1, Product("p1"), """[ { "quantity": 9999999999999999 } ]""");
+        var larger = CreateRow(2, Product("p2"), """[ { "quantity": 10000000000000000 } ]""");
+
+        // Act
+        var plans = await PlanAsync(part, CreateContext(data, StoreX, largest.Product, larger.Product), largest, larger);
+
+        // Assert
+        Assert.Empty(plans[0].Errors);
+        Assert.Equal(9999999999999999L, Assert.Single(plans[0].Stock).InStockQuantity);
+        Assert.Equal(["The stock in the main center 'Chicago Branch' is 10000000000000000: the quantity in stock is at most 9999999999999999."],
+            plans[1].Errors);
+        Assert.Empty(plans[1].Stock);
+        Assert.Contains("from 0 to 9999999999999999", part.SectionType.GetCustomAttribute<DescriptionAttribute>()?.Description);
     }
 
     // A refused row is the row's own: the others are planned.

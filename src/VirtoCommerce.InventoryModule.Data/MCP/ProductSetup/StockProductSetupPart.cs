@@ -31,6 +31,10 @@ public partial class StockProductSetupPart(
 {
     public const string PartName = "stock";
 
+    // The largest quantity in stock a save takes: the Inventory table's InStockQuantity column is a decimal(18,2), so its
+    // largest whole number has 16 digits.
+    public const long MaxQuantity = 9_999_999_999_999_999;
+
     // Stock rows per search page: at the criteria's default of 20, every 20 rows would cost a search, a count and a load.
     private const int SearchPageSize = 1000;
 
@@ -127,7 +131,7 @@ public partial class StockProductSetupPart(
             var productFindings = new[]
             {
                 CheckNone(context.Store, product, centerIds, storeRows, names),
-                CheckMinQuantity(product, storeRows),
+                CheckMinQuantity(context.Store, product, storeRows),
                 CheckOtherCenters(context.Store, product, centerIds, storeRows, otherRows, names),
             };
 
@@ -167,12 +171,19 @@ public partial class StockProductSetupPart(
     }
 
     // Some to sell, but less than the product's minimum quantity: the cart refuses the minimum quantity
-    // (PRODUCT_MIN_QTY_NOT_AVAILABLE).
-    protected virtual McpFinding CheckMinQuantity(CatalogProduct product, IList<InventoryInfo> storeRows)
+    // (PRODUCT_MIN_QTY_NOT_AVAILABLE), unless the one row it judges the product by allows a backorder or a preorder.
+    protected virtual McpFinding CheckMinQuantity(Store store, CatalogProduct product, IList<InventoryInfo> storeRows)
     {
         var available = GetAvailable(storeRows);
 
-        if (!(product.MinQuantity > 0) || AllowsOrdersWithoutStock(storeRows) || available < 1 || available >= product.MinQuantity)
+        if (!(product.MinQuantity > 0) || available < 1 || available >= product.MinQuantity)
+        {
+            return null;
+        }
+
+        var cartRow = SelectCartRow(store, storeRows);
+
+        if (cartRow == null || AllowsOrdersWithoutStock([cartRow]))
         {
             return null;
         }
@@ -187,11 +198,11 @@ public partial class StockProductSetupPart(
     }
 
     // Stock held only by centers the store does not sell from: the storefront counts only the store's own centers, so the
-    // product looks out of stock although stock exists.
+    // product looks out of stock although stock exists, unless the store's centers allow a backorder or a preorder.
     protected virtual McpFinding CheckOtherCenters(Store store, CatalogProduct product, IList<string> centerIds, IList<InventoryInfo> storeRows,
         IList<InventoryInfo> otherRows, IDictionary<string, string> names)
     {
-        if (otherRows.Count == 0 || GetAvailable(storeRows) >= 1)
+        if (otherRows.Count == 0 || AllowsOrdersWithoutStock(storeRows) || GetAvailable(storeRows) >= 1)
         {
             return null;
         }
@@ -210,10 +221,19 @@ public partial class StockProductSetupPart(
         return finding;
     }
 
-    // A backorder or a preorder allowed in one of the store's centers sells the product without stock (X-Catalog).
+    // A backorder or a preorder allowed on one of the rows sells the product without stock: X-Catalog looks at every row of
+    // the store's centers, the cart at the one row it picks (SelectCartRow).
     protected virtual bool AllowsOrdersWithoutStock(IList<InventoryInfo> rows)
     {
         return rows.Any(x => x.AllowBackorder || x.AllowPreorder);
+    }
+
+    // The row the cart judges the product by (X-Cart's CartProduct.ApplyInventories): the main center's while it holds some
+    // that orders have not reserved, otherwise the one that holds the most.
+    protected virtual InventoryInfo SelectCartRow(Store store, IList<InventoryInfo> storeRows)
+    {
+        return storeRows.FirstOrDefault(x => storeCenters.IsMainCenter(store, x.FulfillmentCenterId) && GetAvailable(x) > 0)
+            ?? storeRows.OrderByDescending(GetAvailable).FirstOrDefault();
     }
 
     // What orders have not reserved: the storefront's available quantity.

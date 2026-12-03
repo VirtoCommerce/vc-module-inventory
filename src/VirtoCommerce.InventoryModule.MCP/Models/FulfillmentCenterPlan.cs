@@ -25,7 +25,11 @@ public class FulfillmentCenterPlan
 
     public IList<string> Warnings { get; set; } = [];
 
-    // The stores that sell from the center before the change, counted, and described: readable ones named, the others counted.
+    // The approved run executes as the approver, and its answer is kept for the requester: it names no store.
+    public bool IsApprovedRun { get; set; }
+
+    // The stores that sell from the center before the change, counted, and described: readable ones named, the others counted;
+    // in an approved run, all counted.
     public int StoreCount { get; set; }
 
     public string SoldBy { get; set; }

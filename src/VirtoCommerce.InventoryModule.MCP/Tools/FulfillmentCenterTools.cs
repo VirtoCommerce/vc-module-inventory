@@ -80,7 +80,7 @@ public class FulfillmentCenterTools(
         return McpPage<FulfillmentCenterRow>.Create(page.Select(x => CreateRow(user, x, storesByCenter)), ordered.Count, paging);
     }
 
-    [McpServerTool(Name = SetUpToolName, ReadOnly = false, Destructive = true, Idempotent = true)]
+    [McpServerTool(Name = SetUpToolName, ReadOnly = false, Destructive = true, Idempotent = false)]
     [McpPermission(InventoryPermissions.FulfillmentEdit)]
     [McpRequiresApproval]
     [Description("Create a fulfillment center or change one, and optionally link it to a store in the same call. center is { id?, name, " +
@@ -101,7 +101,8 @@ public class FulfillmentCenterTools(
         var user = context.User;
         var input = ReadCenter(center);
         var (store, storeLink) = await GetStoreLinkAsync(user, store_id, link);
-        var plan = await planner.PlanAsync(user, input, store, storeLink);
+        // The approved run executes as the approver, and its answer is kept for the requester.
+        var plan = await planner.PlanAsync(user, input, store, storeLink, isApprovedRun: !dryRun);
 
         if (!dryRun)
         {

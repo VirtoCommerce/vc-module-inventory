@@ -45,12 +45,15 @@ public class FulfillmentCenterPlanner(
     public const int MaxEmailLength = 256;
 
     // The center as the call would leave it, and the store's link. Every error of the center is named at once.
-    public virtual async Task<FulfillmentCenterPlan> PlanAsync(ClaimsPrincipal user, FulfillmentCenterInput input, Store store, string link)
+    // isApprovedRun: the answer is kept for the requester, so it names no store the requester may not read.
+    public virtual async Task<FulfillmentCenterPlan> PlanAsync(ClaimsPrincipal user, FulfillmentCenterInput input, Store store, string link,
+        bool isApprovedRun)
     {
         ArgumentNullException.ThrowIfNull(input);
 
         var errors = new List<string>();
         var plan = AbstractTypeFactory<FulfillmentCenterPlan>.TryCreateInstance();
+        plan.IsApprovedRun = isApprovedRun;
         var id = Clean(input.Id);
 
         if (id?.Length > MaxIdLength)
@@ -382,7 +385,7 @@ public class FulfillmentCenterPlanner(
     }
 
     // The stores that sell from an existing center: a change of its fields reaches them all. The user's readable stores are
-    // named, the others counted.
+    // named, the others counted; the approved run's answer is kept for the requester, so it counts them all.
     protected virtual async Task AddStoresAsync(ClaimsPrincipal user, FulfillmentCenterPlan plan)
     {
         var stores = plan.IsNewCenter
@@ -390,7 +393,7 @@ public class FulfillmentCenterPlanner(
             : (await storeCenters.GetStoresByCenterAsync([plan.Center.Id])).TryGetValue(plan.Center.Id, out var found) ? found : [];
 
         plan.StoreCount = stores.Count;
-        plan.SoldBy = DescribeStores(user, plan.Center.Id, stores);
+        plan.SoldBy = plan.IsApprovedRun ? CountStores(stores.Count) : DescribeStores(user, plan.Center.Id, stores);
 
         if (stores.Count > 0 && plan.CenterChanges.Count > 0)
         {
@@ -398,7 +401,8 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // Two centers of one name are easy to confuse in the back office and in answers.
+    // Two centers of one name are easy to confuse in the back office and in answers. A platform has few centers: every one
+    // is read, as a keyword search pages and matches in the database's case.
     protected virtual async Task AddNameWarningAsync(FulfillmentCenterPlan plan)
     {
         if (!plan.IsNewCenter && !plan.CenterChanges.Any(x => x.Field == "name"))
@@ -407,10 +411,9 @@ public class FulfillmentCenterPlanner(
         }
 
         var criteria = AbstractTypeFactory<FulfillmentCenterSearchCriteria>.TryCreateInstance();
-        criteria.Keyword = plan.Center.Name;
-        criteria.Take = 10;
-        var result = await fulfillmentCenterSearchService.SearchAsync(criteria, clone: false);
-        var other = result.Results.FirstOrDefault(x => x.Name.EqualsIgnoreCase(plan.Center.Name) && !x.Id.EqualsIgnoreCase(plan.Center.Id));
+        criteria.Sort = nameof(FulfillmentCenter.Name);
+        var centers = await fulfillmentCenterSearchService.SearchAllNoCloneAsync(criteria);
+        var other = centers.FirstOrDefault(x => x.Name.EqualsIgnoreCase(plan.Center.Name) && !x.Id.EqualsIgnoreCase(plan.Center.Id));
 
         if (other != null)
         {
@@ -421,11 +424,6 @@ public class FulfillmentCenterPlanner(
     // "B2B-store (main), Foo (additional) and 2 other stores", "2 stores" or "no store".
     protected virtual string DescribeStores(ClaimsPrincipal user, string centerId, IList<Store> stores)
     {
-        if (stores.Count == 0)
-        {
-            return "no store";
-        }
-
         var named = stores
             .Where(x => access.CanReadStore(user, x.Id))
             .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
@@ -435,7 +433,7 @@ public class FulfillmentCenterPlanner(
 
         if (named.Count == 0)
         {
-            return others == 1 ? "1 store" : $"{others} stores";
+            return CountStores(others);
         }
 
         return others switch
@@ -443,6 +441,17 @@ public class FulfillmentCenterPlanner(
             0 => string.Join(", ", named),
             1 => $"{string.Join(", ", named)} and 1 other store",
             _ => $"{string.Join(", ", named)} and {others} other stores",
+        };
+    }
+
+    // "2 stores", "1 store" or "no store".
+    protected virtual string CountStores(int count)
+    {
+        return count switch
+        {
+            0 => "no store",
+            1 => "1 store",
+            _ => $"{count} stores",
         };
     }
 

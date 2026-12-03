@@ -40,7 +40,8 @@ public class StoreCenters(IStoreSearchService storeSearchService)
     }
 
     // The stores that sell from each of the centers, as their main or an additional center, by center id. Every store
-    // counts, whoever reads the answer: a center's stock reaches them all.
+    // counts, whoever reads the answer: a center's stock reaches them all. The stores are cached instances: read them, never
+    // change them.
     public virtual async Task<IDictionary<string, IList<Store>>> GetStoresByCenterAsync(IList<string> centerIds)
     {
         ArgumentNullException.ThrowIfNull(centerIds);

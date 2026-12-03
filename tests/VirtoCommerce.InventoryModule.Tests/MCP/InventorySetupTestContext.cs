@@ -125,7 +125,7 @@ public static class InventorySetupTestContext
                 return new StoreSearchResult
                 {
                     TotalCount = found.Count,
-                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => (Store)x.Clone()).ToList(),
+                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => x.CloneTyped()).ToList(),
                 };
             });
 
@@ -137,7 +137,7 @@ public static class InventorySetupTestContext
         var service = new Mock<IStoreService>();
         service
             .Setup(x => x.GetAsync(It.IsAny<IList<string>>(), It.IsAny<string>(), It.IsAny<bool>()))
-            .ReturnsAsync((IList<string> ids, string _, bool _) => data.Stores.Where(x => ids.Contains(x.Id)).Select(x => (Store)x.Clone()).ToList());
+            .ReturnsAsync((IList<string> ids, string _, bool _) => data.Stores.Where(x => ids.Contains(x.Id)).Select(x => x.CloneTyped()).ToList());
         service
             .Setup(x => x.SaveChangesAsync(It.IsAny<IList<Store>>()))
             .Returns((IList<Store> stores) =>
@@ -150,7 +150,7 @@ public static class InventorySetupTestContext
                 foreach (var store in stores)
                 {
                     var index = data.Stores.FindIndex(x => x.Id == store.Id);
-                    data.Stores[index] = (Store)store.Clone();
+                    data.Stores[index] = store.CloneTyped();
                     data.Writes.Add($"save store {store.Id} main {store.MainFulfillmentCenterId} additional {string.Join(", ", store.AdditionalFulfillmentCenterIds ?? [])}");
                 }
 
@@ -180,7 +180,7 @@ public static class InventorySetupTestContext
                 return new InventoryInfoSearchResult
                 {
                     TotalCount = found.Count,
-                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => clone ? (InventoryInfo)x.Clone() : x).ToList(),
+                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => clone ? x.CloneTyped() : x).ToList(),
                 };
             });
 
@@ -196,7 +196,7 @@ public static class InventorySetupTestContext
             {
                 foreach (var stock in stocks)
                 {
-                    var stored = (InventoryInfo)stock.Clone();
+                    var stored = stock.CloneTyped();
                     // InventoryServiceImpl finds an existing row by its id, else by its product and center.
                     var index = stored.Id != null
                         ? data.Inventories.FindIndex(x => x.Id == stored.Id)
@@ -229,7 +229,7 @@ public static class InventorySetupTestContext
             .ReturnsAsync((IList<string> ids, string _, bool clone) =>
             {
                 data.CenterReads++;
-                return data.Centers.Where(x => ids.Contains(x.Id)).Select(x => clone ? (FulfillmentCenter)x.Clone() : x).ToList();
+                return data.Centers.Where(x => ids.Contains(x.Id)).Select(x => clone ? x.CloneTyped() : x).ToList();
             });
         service
             .Setup(x => x.SaveChangesAsync(It.IsAny<IList<FulfillmentCenter>>()))
@@ -240,7 +240,7 @@ public static class InventorySetupTestContext
                     // The platform gives a new center an id when it is saved.
                     center.Id ??= $"fc-new-{data.Centers.Count + 1}";
                     var index = data.Centers.FindIndex(x => x.Id == center.Id);
-                    var stored = (FulfillmentCenter)center.Clone();
+                    var stored = center.CloneTyped();
 
                     if (index >= 0)
                     {
@@ -276,7 +276,7 @@ public static class InventorySetupTestContext
                 return new FulfillmentCenterSearchResult
                 {
                     TotalCount = found.Count,
-                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => clone ? (FulfillmentCenter)x.Clone() : x).ToList(),
+                    Results = found.Skip(criteria.Skip).Take(criteria.Take).Select(x => clone ? x.CloneTyped() : x).ToList(),
                 };
             });
 

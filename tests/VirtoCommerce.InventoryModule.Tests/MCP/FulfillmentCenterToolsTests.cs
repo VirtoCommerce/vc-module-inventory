@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using VirtoCommerce.InventoryModule.Core.Model;
 using VirtoCommerce.InventoryModule.MCP;
 using VirtoCommerce.InventoryModule.MCP.Models;
 using VirtoCommerce.InventoryModule.MCP.Services;
@@ -226,9 +227,10 @@ public class FulfillmentCenterToolsTests
         Assert.Equal(["save center dist-a Dist A"], data.Writes);
     }
 
-    // An existing center changes in the fields the call names; the change reaches every store that sells from it.
+    // An existing center changes in the fields the call names; the change reaches every store that sells from it, which the
+    // approved run counts.
     [Fact]
-    public async Task SetUp_AnExistingCenter_ChangesTheNamedFieldsOnly_AndNamesTheStoresItReaches()
+    public async Task SetUp_AnExistingCenter_ChangesTheNamedFieldsOnly_AndCountsTheStoresItReaches()
     {
         // Arrange
         var data = new InventorySetupTestData();
@@ -242,9 +244,32 @@ public class FulfillmentCenterToolsTests
         Assert.Equal(["address.phone: 555-0100"], Changes(result.Json));
         var center = data.Centers.Single(x => x.Id == ExtraCenter);
         Assert.Equal(("New York Branch", "5 Broadway", "555-0100"), (center.Name, center.Address.Line1, center.Address.Phone));
-        Assert.Equal("Store X (additional) and 2 other stores", result.Json.GetProperty("sold_by").GetString());
-        Assert.Equal(["The change reaches every store that sells from the center: Store X (additional) and 2 other stores."], Warnings(result.Json));
+        Assert.Equal("3 stores", result.Json.GetProperty("sold_by").GetString());
+        Assert.Equal(["The change reaches every store that sells from the center: 3 stores."], Warnings(result.Json));
         Assert.StartsWith("save_products sets the products' stock in this center", result.Json.GetProperty("next_step").GetString());
+    }
+
+    // The approved run runs as the approver, and its answer is kept for the requester (get_pending_change): it names no
+    // store, as the requester may not read the stores the approver reads. The requester's dry run names the ones it reads.
+    [Fact]
+    public async Task SetUp_TheApprovedRun_CountsTheStores_AsItsAnswerIsKeptForTheRequester()
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        await using var harness = CreateHarness(data);
+        var arguments = new { center = new { id = MainCenter, address = new { phone = "555-0100" } } };
+
+        // Act
+        var requested = await CallAsync(harness, CenterManagerOfStoreX(), SetUp, arguments);
+        var approved = await CallAsync(harness, ApproverOfStoresXAndY(), SetUp, arguments, _approved);
+
+        // Assert
+        Assert.Equal(McpToolCallOutcome.PendingApproval, requested.Outcome);
+        Assert.Equal("Store X (main) and 1 other store", requested.Json.GetProperty("sold_by").GetString());
+        Assert.Equal(["The change reaches every store that sells from the center: Store X (main) and 1 other store."], Warnings(requested.Json));
+        Assert.True(approved.Succeeded, approved.Error);
+        Assert.Equal("2 stores", approved.Json.GetProperty("sold_by").GetString());
+        Assert.Equal(["The change reaches every store that sells from the center: 2 stores."], Warnings(approved.Json));
     }
 
     [Fact]
@@ -279,6 +304,25 @@ public class FulfillmentCenterToolsTests
 
         // Assert
         Assert.Equal(["Another fulfillment center is named 'Chicago Branch': 'fc-main'."], Warnings(result.Json));
+    }
+
+    // Every center is read, so a name found among more than a page of names that contain it is warned too, in any case.
+    [Theory]
+    [InlineData("Branch")]
+    [InlineData("branch")]
+    public async Task SetUp_ANewCenterNamedLikeAnother_IsWarned_AmongManyNamesThatContainIt(string name)
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        data.Centers.Add(new FulfillmentCenter { Id = "fc-branch", Name = "Branch" });
+        data.Centers.AddRange(Enumerable.Range(1, 10).Select(x => new FulfillmentCenter { Id = $"fc-a{x:00}", Name = $"A{x:00} Branch" }));
+        await using var harness = CreateHarness(data);
+
+        // Act
+        var result = await CallAsync(harness, CenterManagerOfStoreX(), SetUp, new { center = new { name, address = _dallas } });
+
+        // Assert
+        Assert.Equal(["Another fulfillment center is named 'Branch': 'fc-branch'."], Warnings(result.Json));
     }
 
     // Linking as main replaces the store's main center: its stock stops counting for the store, so the preview says so.
@@ -410,7 +454,7 @@ public class FulfillmentCenterToolsTests
         var data = new InventorySetupTestData();
         await using var harness = CreateHarness(data);
         var planner = harness.Services.GetRequiredService<FulfillmentCenterPlanner>();
-        var plan = await planner.PlanAsync(LinkerOfStoreX(), new FulfillmentCenterInput { Id = FarCenter }, data.GetStore(StoreX), "additional");
+        var plan = await planner.PlanAsync(LinkerOfStoreX(), new FulfillmentCenterInput { Id = FarCenter }, data.GetStore(StoreX), "additional", isApprovedRun: true);
         data.Stores[0].Name = "Store X, renamed";
 
         // Act
@@ -472,6 +516,14 @@ public class FulfillmentCenterToolsTests
     private static ClaimsPrincipal LinkerOfStoreX()
     {
         return CenterManagerOfStoreX().WithScopedPermission("store:update", "StoreSelectedScope", StoreX);
+    }
+
+    // An approver who manages the centers and reads the stores X and Y.
+    private static ClaimsPrincipal ApproverOfStoresXAndY()
+    {
+        return McpTestUser.Create("approver")
+            .WithPermissions("inventory:fulfillment:read", "inventory:fulfillment:edit", "mcp:approve")
+            .WithScopedPermission("store:read", "StoreSelectedScope", StoreX, StoreY);
     }
 
     private static string[] Names(JsonElement page)

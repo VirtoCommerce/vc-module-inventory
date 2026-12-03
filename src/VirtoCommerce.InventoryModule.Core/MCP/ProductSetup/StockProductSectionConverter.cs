@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.InventoryModule.Core.MCP.ProductSetup;
 
@@ -11,7 +12,7 @@ public class StockProductSectionConverter : JsonConverter<StockProductSection>
 {
     public override StockProductSection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        var section = new StockProductSection();
+        var section = AbstractTypeFactory<StockProductSection>.TryCreateInstance();
 
         switch (reader.TokenType)
         {

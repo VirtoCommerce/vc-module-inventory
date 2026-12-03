@@ -85,15 +85,10 @@ public partial class StockProductSetupPart
 
         foreach (var stock in planned)
         {
-            var row = FindRow(current, stock.ProductId, stock.FulfillmentCenterId);
+            var row = MergeStock(stock, FindRow(current, stock.ProductId, stock.FulfillmentCenterId));
 
-            if (row == null)
+            if (row != null)
             {
-                saved.Add(stock);
-            }
-            else if (row.InStockQuantity != stock.InStockQuantity)
-            {
-                row.InStockQuantity = stock.InStockQuantity;
                 saved.Add(row);
             }
         }
@@ -104,8 +99,27 @@ public partial class StockProductSetupPart
         }
     }
 
+    // The row to save for a planned stock row, or null when there is nothing to save: without a current row, the planned one
+    // as it is; otherwise the current row, read again, with the planned quantity in stock.
+    protected virtual InventoryInfo MergeStock(InventoryInfo planned, InventoryInfo current)
+    {
+        if (current == null)
+        {
+            return planned;
+        }
+
+        if (current.InStockQuantity == planned.InStockQuantity)
+        {
+            return null;
+        }
+
+        current.InStockQuantity = planned.InStockQuantity;
+
+        return current;
+    }
+
     // The section's entries with their centers, as the store spells them: the main center when an entry names none, a
-    // center the store sells from that exists, one entry per center, a quantity of 0 or more.
+    // center the store sells from that exists, one entry per center, a quantity from 0 to MaxQuantity.
     protected virtual IList<(string CenterId, long Quantity)> ReadEntries(Store store, IList<string> centerIds, IDictionary<string, string> names,
         StockProductSection section, StockPartPlan plan)
     {
@@ -132,6 +146,12 @@ public partial class StockProductSetupPart
                 plan.Errors.Add(entry.Quantity == null
                     ? $"The stock in {center} has no quantity: send the quantity in stock."
                     : $"The stock in {center} is {entry.Quantity}: the quantity in stock is 0 or more.");
+                continue;
+            }
+
+            if (entry.Quantity > MaxQuantity)
+            {
+                plan.Errors.Add($"The stock in {center} is {entry.Quantity}: the quantity in stock is at most {MaxQuantity}.");
                 continue;
             }
 
