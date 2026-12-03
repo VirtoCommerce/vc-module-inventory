@@ -161,6 +161,8 @@ public class FulfillmentCenterToolsTests
         "Country 'ZZZ' is not one of the platform's countries: send its ISO 3166-1 alpha-3 code, such as USA or DEU.")]
     [InlineData("""{ "name": "A", "address": { "line1": "1 Road", "city": "B", "postal_code": "1", "country_code": "USA", "region": "Ontario" } }""",
         "Region 'Ontario' is not one of the platform's regions of United States: send its code or its name, such as CA or California.")]
+    [InlineData("""{ "name": "A", "address": { "line1": "1 Ring", "city": "Munich", "postal_code": "1", "country_code": "DEU", "region": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB" } }""",
+        "address.region takes at most 128 characters.")]
     [InlineData("""{ "name": "", "address": { "line1": "", "city": "B", "postal_code": "1", "country_code": "USA" } }""",
         "name cannot be empty. address.line1 cannot be empty.")]
     [InlineData("""{ "name": "A", "fax": "1" }""", "center.fax: not a field it takes. The tool's description lists the fields.")]

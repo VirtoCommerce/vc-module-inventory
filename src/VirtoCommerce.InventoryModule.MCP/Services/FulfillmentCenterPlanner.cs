@@ -271,36 +271,12 @@ public class FulfillmentCenterPlanner(
         }
 
         var text = requested.Trim();
-        string regionId = null;
-        string regionName = null;
+        var (regionId, regionName, error) = text.Length > 0 ? await ResolveRegionAsync(address, text) : (null, null, null);
 
-        if (text.Length > 0)
+        if (error != null)
         {
-            var regions = string.IsNullOrEmpty(address.CountryCode) ? [] : await countriesService.GetCountryRegionsAsync(address.CountryCode) ?? [];
-
-            if (regions.Count > 0)
-            {
-                var region = regions.FirstOrDefault(x => x.Id.EqualsIgnoreCase(text) || x.Name.EqualsIgnoreCase(text));
-
-                if (region == null)
-                {
-                    errors.Add($"Region '{text}' is not one of the platform's regions of {address.CountryName ?? address.CountryCode}: send its code or its " +
-                        $"name, such as {regions[0].Id} or {regions[0].Name}.");
-                    return;
-                }
-
-                regionId = region.Id;
-                regionName = region.Name;
-            }
-            else if (text.Length > MaxRegionLength)
-            {
-                errors.Add($"address.region takes at most {MaxRegionLength} characters.");
-                return;
-            }
-            else
-            {
-                regionName = text;
-            }
+            errors.Add(error);
+            return;
         }
 
         if (!string.Equals(Clean(address.RegionName), regionName, StringComparison.Ordinal) || !string.Equals(Clean(address.RegionId), regionId, StringComparison.Ordinal))
@@ -309,6 +285,25 @@ public class FulfillmentCenterPlanner(
             address.RegionId = regionId;
             address.RegionName = regionName;
         }
+    }
+
+    // The region a text names: one of the platform's regions of the country, by its code or name, when the platform has
+    // regions for it, else the text itself. The error says why the text names no region.
+    protected virtual async Task<(string Id, string Name, string Error)> ResolveRegionAsync(Address address, string text)
+    {
+        var regions = string.IsNullOrEmpty(address.CountryCode) ? [] : await countriesService.GetCountryRegionsAsync(address.CountryCode) ?? [];
+
+        if (regions.Count == 0)
+        {
+            return text.Length > MaxRegionLength ? (null, null, $"address.region takes at most {MaxRegionLength} characters.") : (null, text, null);
+        }
+
+        var region = regions.FirstOrDefault(x => x.Id.EqualsIgnoreCase(text) || x.Name.EqualsIgnoreCase(text));
+
+        return region != null
+            ? (region.Id, region.Name, null)
+            : (null, null, $"Region '{text}' is not one of the platform's regions of {address.CountryName ?? address.CountryCode}: send its code or " +
+                $"its name, such as {regions[0].Id} or {regions[0].Name}.");
     }
 
     // A text field: left out keeps it, "" clears an optional one, and a required one cannot be cleared.
@@ -345,38 +340,53 @@ public class FulfillmentCenterPlanner(
     // A link the store has already changes nothing.
     protected virtual async Task PlanLinkAsync(FulfillmentCenterPlan plan, Store store, string link)
     {
-        var centerId = plan.Center.Id;
-        var additional = store.AdditionalFulfillmentCenterIds?.ToList() ?? [];
         plan.Link = link;
 
-        if (link == MainLink)
+        if (link == MainLink ? await PlanMainLinkAsync(plan, store) : PlanAdditionalLink(plan, store))
         {
-            if (storeCenters.IsMainCenter(store, centerId))
-            {
-                return;
-            }
-
-            var previous = Clean(store.MainFulfillmentCenterId);
-            plan.StoreChanges.Add(CreateChange($"store.{store.Id}.main_fulfillment_center_id", previous, centerId ?? NewCenterId));
-
-            if (previous != null && !additional.ContainsIgnoreCase(previous))
-            {
-                var previousName = (await fulfillmentCenterService.GetNoCloneAsync(previous))?.Name ?? previous;
-                plan.Warnings.Add($"Store '{store.Id}' sold from '{previousName}' as its main center: its stock stops counting for the store's customers, " +
-                    "unless the center is linked to the store again as an additional one.");
-            }
+            plan.Store = store;
         }
-        else
-        {
-            if (storeCenters.FindCenterId(store, centerId) != null)
-            {
-                return;
-            }
+    }
 
-            plan.StoreChanges.Add(CreateChange($"store.{store.Id}.additional_fulfillment_center_ids", additional, additional.Append(centerId ?? NewCenterId).ToList()));
+    // The center becomes the store's main one; false when it is already. The center that was the main one stops counting
+    // for the store, unless it is one of its additional centers.
+    protected virtual async Task<bool> PlanMainLinkAsync(FulfillmentCenterPlan plan, Store store)
+    {
+        var centerId = plan.Center.Id;
+
+        if (storeCenters.IsMainCenter(store, centerId))
+        {
+            return false;
         }
 
-        plan.Store = store;
+        var additional = store.AdditionalFulfillmentCenterIds?.ToList() ?? [];
+        var previous = Clean(store.MainFulfillmentCenterId);
+        plan.StoreChanges.Add(CreateChange($"store.{store.Id}.main_fulfillment_center_id", previous, centerId ?? NewCenterId));
+
+        if (previous != null && !additional.ContainsIgnoreCase(previous))
+        {
+            var previousName = (await fulfillmentCenterService.GetNoCloneAsync(previous))?.Name ?? previous;
+            plan.Warnings.Add($"Store '{store.Id}' sold from '{previousName}' as its main center: its stock stops counting for the store's customers, " +
+                "unless the center is linked to the store again as an additional one.");
+        }
+
+        return true;
+    }
+
+    // The center joins the store's additional centers; false when the store has it already.
+    protected virtual bool PlanAdditionalLink(FulfillmentCenterPlan plan, Store store)
+    {
+        var centerId = plan.Center.Id;
+
+        if (storeCenters.FindCenterId(store, centerId) != null)
+        {
+            return false;
+        }
+
+        var additional = store.AdditionalFulfillmentCenterIds?.ToList() ?? [];
+        plan.StoreChanges.Add(CreateChange($"store.{store.Id}.additional_fulfillment_center_ids", additional, additional.Append(centerId ?? NewCenterId).ToList()));
+
+        return true;
     }
 
     protected virtual void Link(Store store, string link, string centerId)
@@ -401,9 +411,7 @@ public class FulfillmentCenterPlanner(
     // named, the others counted; the approved run's answer is kept for the requester, so it counts them all.
     protected virtual async Task AddStoresAsync(ClaimsPrincipal user, FulfillmentCenterPlan plan)
     {
-        var stores = plan.IsNewCenter
-            ? []
-            : (await storeCenters.GetStoresByCenterAsync([plan.Center.Id])).TryGetValue(plan.Center.Id, out var found) ? found : [];
+        var stores = plan.IsNewCenter ? [] : await GetStoresAsync(plan.Center.Id);
 
         plan.StoreCount = stores.Count;
         plan.SoldBy = plan.IsApprovedRun ? CountStores(stores.Count) : DescribeStores(user, plan.Center.Id, stores);
@@ -412,6 +420,14 @@ public class FulfillmentCenterPlanner(
         {
             plan.Warnings.Add($"The change reaches every store that sells from the center: {plan.SoldBy}.");
         }
+    }
+
+    // The stores that sell from an existing center.
+    protected virtual async Task<IList<Store>> GetStoresAsync(string centerId)
+    {
+        var stores = await storeCenters.GetStoresByCenterAsync([centerId]);
+
+        return stores.TryGetValue(centerId, out var found) ? found : [];
     }
 
     // Two centers of one name are easy to confuse in the back office and in answers. A platform has few centers: every one
