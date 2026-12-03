@@ -3,7 +3,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
+using VirtoCommerce.InventoryModule.Core.MCP.ProductSetup;
 using VirtoCommerce.MCP.Core.Models;
+using VirtoCommerce.Platform.Core.Common;
 using Xunit;
 using static VirtoCommerce.InventoryModule.Tests.MCP.InventorySetupTestContext;
 using static VirtoCommerce.InventoryModule.Tests.MCP.InventorySetupTestData;
@@ -15,6 +17,31 @@ namespace VirtoCommerce.InventoryModule.Tests.MCP;
 [Trait("Category", "Unit")]
 public class StockProductSetupPartTests
 {
+    // A solution's own entry type, installed over StockSectionEntry, is what the section's entries are read as, one entry or a
+    // list: its own field is read, not refused as unknown.
+    [Fact]
+    public void Section_ReadsItsEntriesAsTheTypeTheFactoryCreates()
+    {
+        // Arrange
+        AbstractTypeFactory<StockSectionEntry>.OverrideType<StockSectionEntry, NotedStockSectionEntry>();
+
+        try
+        {
+            // Act
+            var one = Read("""{ "quantity": 60, "note": "one" }""");
+            var two = Read("""[ { "quantity": 60 }, { "quantity": 5, "note": "two" } ]""");
+
+            // Assert
+            var entry = Assert.IsType<NotedStockSectionEntry>(Assert.Single(one.Centers));
+            Assert.Equal(((long?)60, "one"), (entry.Quantity, entry.Note));
+            Assert.Equal([null, "two"], two.Centers.Select(x => Assert.IsType<NotedStockSectionEntry>(x).Note));
+        }
+        finally
+        {
+            AbstractTypeFactory<StockSectionEntry>.OverrideType<NotedStockSectionEntry, StockSectionEntry>();
+        }
+    }
+
     [Fact]
     public void Permissions_AreInventorysOwn_AndCreateNeedsUpdate()
     {
