@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using VirtoCommerce.CatalogModule.Core.Events;
+using VirtoCommerce.CatalogModule.Core.Extensions;
 using VirtoCommerce.InventoryModule.Core;
 using VirtoCommerce.InventoryModule.Core.Events;
 using VirtoCommerce.InventoryModule.Core.Model;
@@ -15,12 +16,17 @@ using VirtoCommerce.InventoryModule.Core.Services;
 using VirtoCommerce.InventoryModule.Data.ExportImport;
 using VirtoCommerce.InventoryModule.Data.Handlers;
 using VirtoCommerce.InventoryModule.Data.Jobs;
+using VirtoCommerce.InventoryModule.Data.MCP;
+using VirtoCommerce.InventoryModule.Data.MCP.ProductSetup;
+using VirtoCommerce.InventoryModule.Data.MCP.StoreSetup;
 using VirtoCommerce.InventoryModule.Data.MySql;
 using VirtoCommerce.InventoryModule.Data.PostgreSql;
 using VirtoCommerce.InventoryModule.Data.Repositories;
 using VirtoCommerce.InventoryModule.Data.Search.Indexing;
 using VirtoCommerce.InventoryModule.Data.Services;
 using VirtoCommerce.InventoryModule.Data.SqlServer;
+using VirtoCommerce.InventoryModule.MCP;
+using VirtoCommerce.MCP.Core.Extensions;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.DynamicProperties;
 using VirtoCommerce.Platform.Core.Events;
@@ -34,13 +40,19 @@ using VirtoCommerce.Platform.Data.MySql.Extensions;
 using VirtoCommerce.Platform.Data.PostgreSql.Extensions;
 using VirtoCommerce.Platform.Data.SqlServer.Extensions;
 using VirtoCommerce.SearchModule.Core.Model;
+using VirtoCommerce.StoreModule.Core.Extensions;
 
 namespace VirtoCommerce.InventoryModule.Web
 {
-    public class Module : IModule, IExportSupport, IImportSupport, IHasConfiguration
+    public class Module : IModule, IExportSupport, IImportSupport, IHasConfiguration, IHasModuleService
     {
         public ManifestModuleInfo ModuleInfo { get; set; }
         public IConfiguration Configuration { get; set; }
+        public IModuleService ModuleService { get; set; }
+
+        // When the MCP module is installed, it initializes before this module. Its contracts (VirtoCommerce.MCP.Core and the
+        // MCP SDK) come with the Store module's package, so the stock part loads without it.
+        private const string McpModuleId = "VirtoCommerce.MCP";
 
         private IApplicationBuilder _appBuilder;
 
@@ -84,6 +96,17 @@ namespace VirtoCommerce.InventoryModule.Web
             serviceCollection.AddBackgroundJob<LogEntityChangesJobHandler, LogEntityChangesJobPayload>(triggerable: false);
             serviceCollection.AddBackgroundJob<RecalculateFulfillmentCenterDistanceJobHandler, RecalculateFulfillmentCenterDistanceJobPayload>();
             serviceCollection.AddTransient<ProductChangedEventHandler>();
+
+            // Registered with or without the MCP module, for Catalog's product tools and Store's setup.
+            serviceCollection.AddTransient<StoreCenters>();
+            serviceCollection.AddProductSetupPart<StockProductSetupPart>();
+            serviceCollection.AddStoreSetupPart<InventoryStoreSetupPart>();
+
+            if (ModuleService.IsInstalled(McpModuleId))
+            {
+                serviceCollection.AddInventoryMcpServices();
+                serviceCollection.AddMcpCapabilities<McpAssemblyMarker>();
+            }
         }
 
         public void PostInitialize(IApplicationBuilder appBuilder)
