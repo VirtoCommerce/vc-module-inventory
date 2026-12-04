@@ -27,9 +27,6 @@ using StorePermissions = VirtoCommerce.StoreModule.Core.ModuleConstants.Security
 
 namespace VirtoCommerce.InventoryModule.MCP.Tools;
 
-// The fulfillment centers, the warehouses that hold stock: listed, set up and linked to a store. A store's customers buy
-// only what its main and additional centers hold, so a center serves a store once it is linked to it; the stock itself is
-// set with the products' rows (save_products).
 [McpServerToolType]
 [McpScope(McpScopes.Admin)]
 public class FulfillmentCenterTools(
@@ -105,7 +102,6 @@ public class FulfillmentCenterTools(
         return CreatePreview(plan, dryRun);
     }
 
-    // The store's main center first, then its additional ones in the store's order, then the other centers.
     protected virtual IList<FulfillmentCenter> OrderForStore(Store store, IList<FulfillmentCenter> centers)
     {
         var centerIds = storeCenters.GetCenterIds(store);
@@ -115,7 +111,6 @@ public class FulfillmentCenterTools(
         return own.Concat(others).ToList();
     }
 
-    // A center and the stores that sell from it: the ones the user may read are named, the others counted.
     protected virtual FulfillmentCenterRow CreateRow(ClaimsPrincipal user, FulfillmentCenter center, IDictionary<string, IList<Store>> storesByCenter)
     {
         var row = AbstractTypeFactory<FulfillmentCenterRow>.TryCreateInstance();
@@ -145,7 +140,6 @@ public class FulfillmentCenterTools(
         return row;
     }
 
-    // The address in set_up_fulfillment_center's shape, or null for a center without one.
     protected virtual FulfillmentCenterAddress CreateAddress(Address address)
     {
         if (address == null || new[] { address.Line1, address.Line2, address.City, address.RegionName, address.PostalCode, address.CountryCode,
@@ -167,7 +161,6 @@ public class FulfillmentCenterTools(
         return result;
     }
 
-    // The center of the call; a field it does not have, or a value of the wrong kind, refuses the call with the field's path.
     protected virtual FulfillmentCenterInput ReadCenter(JsonElement center)
     {
         if (center.ValueKind != JsonValueKind.Object)
@@ -177,8 +170,6 @@ public class FulfillmentCenterTools(
 
         try
         {
-            // Read with the names the agent sees; a field the center does not have is refused, not ignored, so a misspelled
-            // field never changes nothing silently.
             return center.Deserialize<FulfillmentCenterInput>(McpSerialization.StrictOptions);
         }
         catch (JsonException ex)
@@ -191,7 +182,6 @@ public class FulfillmentCenterTools(
         }
     }
 
-    // The store and the link, both or neither. Linking changes the store: store:update for it, as a store administrator has.
     protected virtual async Task<(Store Store, string Link)> GetStoreLinkAsync(ClaimsPrincipal user, string storeId, string link)
     {
         var id = storeId.WhiteSpaceToNull()?.Trim();

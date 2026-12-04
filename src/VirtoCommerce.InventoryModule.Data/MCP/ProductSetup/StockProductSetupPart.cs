@@ -15,12 +15,8 @@ using InventoryPermissions = VirtoCommerce.InventoryModule.Core.ModuleConstants.
 
 namespace VirtoCommerce.InventoryModule.Data.MCP.ProductSetup;
 
-// Inventory's part of a product as a store sells it, "stock": the product's stock in the store's fulfillment centers, the
-// main one and the additional ones (StoreCenters). Its check mirrors the storefront: X-Catalog counts a product that tracks
-// its stock as available while the store's centers allow a backorder or a preorder for it, or hold at least one that
-// orders have not reserved, and the cart refuses less than its minimum quantity. Inventory cannot call those modules,
-// which depend on it, so each rule is a protected virtual method. Inventory registers the part with AddProductSetupPart,
-// with or without the MCP module.
+// The check mirrors how the storefront sells a product that tracks its stock (X-Catalog) and what the cart refuses.
+// Inventory cannot call those modules, which depend on it, so each rule is a protected virtual method.
 public partial class StockProductSetupPart(
     StoreCenters storeCenters,
     IInventorySearchService inventorySearchService,
@@ -31,12 +27,11 @@ public partial class StockProductSetupPart(
 {
     public const string PartName = "stock";
 
-    // The largest quantity in stock a save takes. The Inventory table's column holds more, but the product index
-    // (ProductAvailabilityDocumentBuilder) and the storefront's promotions (X-Catalog's ProductPromoEntry) read a product's
-    // stock as an int: a larger quantity would be indexed, and seen by promotions, as a negative number.
+    // The column holds more, but the product index (ProductAvailabilityDocumentBuilder) and promotions (X-Catalog's
+    // ProductPromoEntry) read stock as an int: a larger quantity would be seen as a negative number.
     public const long MaxQuantity = int.MaxValue;
 
-    // Stock rows per search page: at the criteria's default of 20, every 20 rows would cost a search, a count and a load.
+    // At the criteria's default of 20, every 20 rows would cost a search, a count and a load.
     private const int SearchPageSize = 1000;
 
     public static class FindingIds
@@ -50,8 +45,7 @@ public partial class StockProductSetupPart(
 
     public virtual string Title => "Stock";
 
-    // Inventory's permissions cannot be limited, so they count only when granted globally. The stock API saves new stock
-    // with inventory:update, so a row of a new product names it too.
+    // Create is inventory:update: the stock API saves new stock with it.
     public virtual McpSetupPermissions Permissions
     {
         get
@@ -67,8 +61,7 @@ public partial class StockProductSetupPart(
 
     public virtual Type SectionType => typeof(StockProductSection);
 
-    // Each product's stock in the store's centers, in the section's shape: the main center first, each entry naming its
-    // center. Sent back in a row, it changes nothing.
+    // In the section's shape, each entry naming its center: sent back in a row, the states change nothing.
     public virtual async Task<IDictionary<string, object>> GetStatesAsync(ProductSetupContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -106,8 +99,7 @@ public partial class StockProductSetupPart(
         return result;
     }
 
-    // What keeps each product that tracks its stock from being bought for want of stock in the store's centers. One search
-    // reads the products' stock in every center, so stock held only elsewhere is found too.
+    // One search reads every center, not only the store's, so stock held only elsewhere is found too.
     public virtual async Task<IList<McpFinding>> CheckAsync(ProductSetupContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -148,8 +140,7 @@ public partial class StockProductSetupPart(
         return product.TrackInventory == true;
     }
 
-    // Nothing to sell in the store's centers, and no backorder or preorder there: the storefront shows the product as out
-    // of stock, and the cart refuses it (PRODUCT_FFC_QTY).
+    // The cart refuses such a product with PRODUCT_FFC_QTY.
     protected virtual McpFinding CheckNone(Store store, CatalogProduct product, IList<string> centerIds, IList<InventoryInfo> storeRows, IDictionary<string, string> names)
     {
         if (AllowsOrdersWithoutStock(storeRows) || GetAvailable(storeRows) >= 1)
@@ -171,8 +162,7 @@ public partial class StockProductSetupPart(
         return finding;
     }
 
-    // Some to sell, but less than the product's minimum quantity: the cart refuses the minimum quantity
-    // (PRODUCT_MIN_QTY_NOT_AVAILABLE), unless the one row it judges the product by allows a backorder or a preorder.
+    // Mirrors the cart's PRODUCT_MIN_QTY_NOT_AVAILABLE, which judges the product by one row (SelectCartRow).
     protected virtual McpFinding CheckMinQuantity(Store store, CatalogProduct product, IList<InventoryInfo> storeRows)
     {
         var available = GetAvailable(storeRows);
@@ -198,8 +188,6 @@ public partial class StockProductSetupPart(
         return finding;
     }
 
-    // Stock held only by centers the store does not sell from: the storefront counts only the store's own centers, so the
-    // product looks out of stock although stock exists, unless the store's centers allow a backorder or a preorder.
     protected virtual McpFinding CheckOtherCenters(Store store, CatalogProduct product, IList<string> centerIds, IList<InventoryInfo> storeRows,
         IList<InventoryInfo> otherRows, IDictionary<string, string> names)
     {
@@ -222,22 +210,19 @@ public partial class StockProductSetupPart(
         return finding;
     }
 
-    // A backorder or a preorder allowed on one of the rows sells the product without stock: X-Catalog looks at every row of
-    // the store's centers, the cart at the one row it picks (SelectCartRow).
+    // X-Catalog looks at every row of the store's centers, the cart at the one row it picks (SelectCartRow).
     protected virtual bool AllowsOrdersWithoutStock(IList<InventoryInfo> rows)
     {
         return rows.Any(x => x.AllowBackorder || x.AllowPreorder);
     }
 
-    // The row the cart judges the product by (X-Cart's CartProduct.ApplyInventories): the main center's while it holds some
-    // that orders have not reserved, otherwise the one that holds the most.
+    // Mirrors X-Cart's CartProduct.ApplyInventories.
     protected virtual InventoryInfo SelectCartRow(Store store, IList<InventoryInfo> storeRows)
     {
         return storeRows.FirstOrDefault(x => storeCenters.IsMainCenter(store, x.FulfillmentCenterId) && GetAvailable(x) > 0)
             ?? storeRows.OrderByDescending(GetAvailable).FirstOrDefault();
     }
 
-    // What orders have not reserved: the storefront's available quantity.
     protected virtual long GetAvailable(InventoryInfo row)
     {
         return Math.Max(0, row.InStockQuantity - row.ReservedQuantity);
@@ -263,7 +248,7 @@ public partial class StockProductSetupPart(
         return await inventorySearchService.SearchAllAsync(criteria, clone);
     }
 
-    // The centers' names by id; a center that does not exist is left out.
+    // A center that does not exist is left out.
     protected virtual async Task<IDictionary<string, string>> GetCenterNamesAsync(IList<string> centerIds)
     {
         var ids = centerIds.Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -291,7 +276,6 @@ public partial class StockProductSetupPart(
         return setupFindings.ForProduct(product, Name, id, severity);
     }
 
-    // "Chicago Branch (main): 5 in stock, 5 reserved, New York Branch: no stock".
     protected virtual string FormatStoreCenters(Store store, IList<string> centerIds, IList<InventoryInfo> storeRows, IDictionary<string, string> names)
     {
         return string.Join(", ", centerIds.Select(centerId =>
@@ -303,7 +287,6 @@ public partial class StockProductSetupPart(
         }));
     }
 
-    // "Chicago Branch", or the id of a center that does not exist: "'dist-x' (not found)".
     protected static string FormatCenter(string centerId, IDictionary<string, string> names)
     {
         return names.TryGetValue(centerId, out var name) ? name : $"'{centerId}' (not found)";

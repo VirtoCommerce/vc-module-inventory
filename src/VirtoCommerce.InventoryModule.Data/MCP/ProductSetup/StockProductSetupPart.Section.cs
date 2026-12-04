@@ -11,12 +11,9 @@ using VirtoCommerce.StoreModule.Core.Model;
 
 namespace VirtoCommerce.InventoryModule.Data.MCP.ProductSetup;
 
-// The stock section of product rows, planned and applied. Each entry sets the quantity in stock in one of the store's
-// centers, the main one when it names none; a center the store does not sell from is refused, as its stock would not count
-// for the store's customers. Centers a row does not name keep their stock, and stock reserved by orders stays as it is.
+// Centers a row does not name keep their stock, and stock reserved by orders stays as it is.
 public partial class StockProductSetupPart
 {
-    // One plan per row, without side effects; an error refuses its row only.
     public virtual async Task<IList<McpSetupPartPlan>> PlanAsync(ProductSetupContext context, IList<ProductSetupRow> rows)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -41,7 +38,6 @@ public partial class StockProductSetupPart
             {
                 var rowEntries = ReadEntries(store, centerIds, names, section, plans[i]);
 
-                // A section refused for one of its centers refuses the row: nothing of it is planned.
                 if (plans[i].Errors.Count == 0)
                 {
                     entries.AddRange(rowEntries.Select(x => (i, x.CenterId, x.Quantity)));
@@ -49,7 +45,7 @@ public partial class StockProductSetupPart
             }
         }
 
-        // The current stock of every existing product of the call in the store's centers, in one search.
+        // The current stock of the whole call, in one search.
         var productIds = entries.Where(x => !rows[x.Row].IsNewProduct).Select(x => rows[x.Row].Product.Id).ToList();
         var current = await SearchRowsAsync(productIds, centerIds, clone: false);
 
@@ -99,8 +95,6 @@ public partial class StockProductSetupPart
         }
     }
 
-    // The row to save for a planned stock row, or null when there is nothing to save: without a current row, the planned one
-    // as it is; otherwise the current row, read again, with the planned quantity in stock.
     protected virtual InventoryInfo MergeStock(InventoryInfo planned, InventoryInfo current)
     {
         if (current == null)
@@ -118,8 +112,6 @@ public partial class StockProductSetupPart
         return current;
     }
 
-    // The section's entries with their centers, as the store spells them: the main center when an entry names none, a
-    // center the store sells from that exists, one entry per center, a quantity from 0 to MaxQuantity.
     protected virtual IList<(string CenterId, long Quantity)> ReadEntries(Store store, IList<string> centerIds, IDictionary<string, string> names,
         StockProductSection section, StockPartPlan plan)
     {
@@ -167,7 +159,6 @@ public partial class StockProductSetupPart
         return result;
     }
 
-    // The store's spelling of the entry's center, or null with the error that refuses the row.
     protected virtual string ResolveCenter(Store store, IList<string> centerIds, IDictionary<string, string> names, StockSectionEntry entry, StockPartPlan plan)
     {
         var named = entry.FulfillmentCenterId.WhiteSpaceToNull()?.Trim();
@@ -214,7 +205,6 @@ public partial class StockProductSetupPart
         }
     }
 
-    // The new quantity of one center; equal to the current one, nothing changes.
     protected virtual void PlanEntry(ProductSetupRow row, StockPartPlan plan, string centerId, long quantity, IList<InventoryInfo> current)
     {
         var existing = row.IsNewProduct ? null : FindRow(current, row.Product.Id, centerId);
@@ -229,8 +219,7 @@ public partial class StockProductSetupPart
         plan.Stock.Add(CreateStock(row, centerId, quantity));
     }
 
-    // How far each changed center's stock reaches: the stores that sell from it besides this one, counted, as a part does
-    // not know who reads the preview.
+    // The other stores are counted, not named: a part does not know who reads the preview.
     protected virtual async Task AddReachWarningsAsync(Store store, IList<StockPartPlan> plans, IDictionary<string, string> names)
     {
         var centerIds = plans.SelectMany(x => x.Stock).Select(x => x.FulfillmentCenterId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -262,7 +251,6 @@ public partial class StockProductSetupPart
         }
     }
 
-    // A new stock row, as the stock API creates one: the quantity in stock, the platform's defaults for the rest.
     protected virtual InventoryInfo CreateStock(ProductSetupRow row, string centerId, long quantity)
     {
         var stock = AbstractTypeFactory<InventoryInfo>.TryCreateInstance();
@@ -273,7 +261,6 @@ public partial class StockProductSetupPart
         return stock;
     }
 
-    // "the main center 'Chicago Branch'", or "center 'New York Branch'".
     protected virtual string DescribeCenter(Store store, string centerId, IDictionary<string, string> names)
     {
         return storeCenters.IsMainCenter(store, centerId)
@@ -281,7 +268,6 @@ public partial class StockProductSetupPart
             : $"center '{GetCenterName(centerId, names)}'";
     }
 
-    // "'142b...' (Chicago Branch, main), 'c20d...' (New York Branch)".
     protected virtual string ListCenters(Store store, IList<string> centerIds, IDictionary<string, string> names)
     {
         return string.Join(", ", centerIds.Select(centerId =>

@@ -97,15 +97,13 @@ namespace VirtoCommerce.InventoryModule.Web
             serviceCollection.AddBackgroundJob<RecalculateFulfillmentCenterDistanceJobHandler, RecalculateFulfillmentCenterDistanceJobPayload>();
             serviceCollection.AddTransient<ProductChangedEventHandler>();
 
-            // A product's stock as a store sells it, and the store's fulfillment centers, for the setup that Catalog's product
-            // tools and Store's setup run: registered with or without the MCP module.
+            // Registered with or without the MCP module, for Catalog's product tools and Store's setup.
             serviceCollection.AddTransient<StoreCenters>();
             serviceCollection.AddProductSetupPart<StockProductSetupPart>();
             serviceCollection.AddStoreSetupPart<InventoryStoreSetupPart>();
 
             if (ModuleService.IsInstalled(McpModuleId))
             {
-                // The fulfillment center tools, in the MCP module's admin scope.
                 serviceCollection.AddInventoryMcpServices();
                 serviceCollection.AddMcpCapabilities<McpAssemblyMarker>();
             }

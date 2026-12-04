@@ -9,12 +9,10 @@ using VirtoCommerce.StoreModule.Core.Services;
 
 namespace VirtoCommerce.InventoryModule.Data.MCP;
 
-// The fulfillment centers a store sells from, as the storefront counts stock: the store's main center and its additional
-// ones (X-Catalog's ExpProduct.ApplyStoreInventories, X-Cart's CartProduct.ApplyInventories). Its returns centers do not
-// count. The stock of a product's row, the product check and the fulfillment center tools all use it.
+// Mirrors how the storefront counts stock (X-Catalog's ExpProduct.ApplyStoreInventories, X-Cart's
+// CartProduct.ApplyInventories): the main and additional centers count, the returns center does not.
 public class StoreCenters(IStoreSearchService storeSearchService)
 {
-    // The store's main center first, then its additional ones, each once, as the store spells them.
     public virtual IList<string> GetCenterIds(Store store)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -26,7 +24,6 @@ public class StoreCenters(IStoreSearchService storeSearchService)
             .ToList();
     }
 
-    // The store's spelling of the center, when the store sells from it; otherwise null.
     public virtual string FindCenterId(Store store, string centerId)
     {
         return GetCenterIds(store).FirstOrDefault(x => x.EqualsIgnoreCase(centerId?.Trim()));
@@ -39,9 +36,8 @@ public class StoreCenters(IStoreSearchService storeSearchService)
         return !string.IsNullOrEmpty(centerId) && centerId.EqualsIgnoreCase(store.MainFulfillmentCenterId);
     }
 
-    // The stores that sell from each of the centers, as their main or an additional center, by center id. Every store
-    // counts, whoever reads the answer: a center's stock reaches them all. The stores are cached instances: read them, never
-    // change them.
+    // Every store counts, whoever reads the answer: a center's stock reaches them all. The stores are cached instances:
+    // read them, never change them.
     public virtual async Task<IDictionary<string, IList<Store>>> GetStoresByCenterAsync(IList<string> centerIds)
     {
         ArgumentNullException.ThrowIfNull(centerIds);

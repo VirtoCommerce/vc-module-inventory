@@ -13,10 +13,6 @@ using InventoryPermissions = VirtoCommerce.InventoryModule.Core.ModuleConstants.
 
 namespace VirtoCommerce.InventoryModule.Data.MCP.StoreSetup;
 
-// Inventory's part of a store's setup, "inventory": whether the store has a main fulfillment center that exists, and the
-// platform's centers as the choices for the store's main and additional centers (Store's basics section). Inventory
-// registers it with AddStoreSetupPart, with or without the MCP module; its findings and choices show to users with
-// inventory:fulfillment:read granted globally.
 public class InventoryStoreSetupPart(
     IFulfillmentCenterService fulfillmentCenterService,
     IFulfillmentCenterSearchService fulfillmentCenterSearchService,
@@ -25,7 +21,6 @@ public class InventoryStoreSetupPart(
 {
     public const string PartName = "inventory";
 
-    // The fields of Store's basics section that name centers.
     public const string MainCenterField = "basics.main_fulfillment_center_id";
     public const string AdditionalCentersField = "basics.additional_fulfillment_center_ids";
 
@@ -50,7 +45,6 @@ public class InventoryStoreSetupPart(
         }
     }
 
-    // Every center, once for the main center and once for the additional ones, by name.
     public virtual async Task<IList<McpSetupChoice>> GetChoicesAsync()
     {
         var criteria = AbstractTypeFactory<FulfillmentCenterSearchCriteria>.TryCreateInstance();
@@ -62,8 +56,6 @@ public class InventoryStoreSetupPart(
             .ToList();
     }
 
-    // The store as planned: a store without a main center, or with one that does not exist, sells no product that tracks
-    // its stock unless an additional center has it, and the stock of product rows goes to the main center.
     public virtual async Task<IList<McpFinding>> CheckAsync(StoreSetupContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -111,7 +103,6 @@ public class InventoryStoreSetupPart(
         return choice;
     }
 
-    // "1 Main St, Springfield, 12345, USA", or null for a center without an address.
     protected virtual string FormatAddress(Address address)
     {
         if (address == null)

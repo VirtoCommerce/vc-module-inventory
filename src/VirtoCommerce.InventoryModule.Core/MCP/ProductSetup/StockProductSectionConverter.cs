@@ -8,9 +8,8 @@ using VirtoCommerce.Platform.Core.Common;
 
 namespace VirtoCommerce.InventoryModule.Core.MCP.ProductSetup;
 
-// A stock section written as a list of centers, or as one object for one center; written back as a list, the shape
-// get_product shows. Each entry is read as the type AbstractTypeFactory<StockSectionEntry> creates, so a solution's own entry
-// type gets its fields.
+// Written back as a list, the shape get_product shows. Entries are read as the type
+// AbstractTypeFactory<StockSectionEntry> creates, so a solution's own entry type gets its fields.
 public class StockProductSectionConverter : JsonConverter<StockProductSection>
 {
     public override StockProductSection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

@@ -17,8 +17,7 @@ using VirtoCommerce.StoreModule.Core.Services;
 
 namespace VirtoCommerce.InventoryModule.MCP.Services;
 
-// set_up_fulfillment_center's rules: the center's fields a call names, checked as the save would check them, and the
-// center's link to a store. PlanAsync works on copies and changes nothing; ApplyAsync saves the center, then the store.
+// PlanAsync works on copies and changes nothing; the center's fields are checked as the save would check them.
 public class FulfillmentCenterPlanner(
     InventoryAccess access,
     StoreCenters storeCenters,
@@ -44,8 +43,6 @@ public class FulfillmentCenterPlanner(
     public const int MaxPhoneLength = 64;
     public const int MaxEmailLength = 256;
 
-    // The center as the call would leave it, and the store's link. Every error of the center is named at once.
-    // isApprovedRun: the answer is kept for the requester, so it names no store the requester may not read.
     public virtual async Task<FulfillmentCenterPlan> PlanAsync(ClaimsPrincipal user, FulfillmentCenterInput input, Store store, string link,
         bool isApprovedRun)
     {
@@ -129,7 +126,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // A saved new center has its id: the changes that named it as "(the new center)" name the id now.
     protected virtual void NameNewCenter(FulfillmentCenterPlan plan)
     {
         foreach (var change in plan.CenterChanges.Concat(plan.StoreChanges))
@@ -154,7 +150,6 @@ public class FulfillmentCenterPlanner(
         return center;
     }
 
-    // The center's own fields: a new center needs a name and an address.
     protected virtual void PlanFields(FulfillmentCenterPlan plan, FulfillmentCenterInput input, IList<string> errors)
     {
         var center = plan.Center;
@@ -178,8 +173,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // The address fields the call names; an address it names must have line1, city, postal_code and country_code after the
-    // change.
     protected virtual async Task PlanAddressAsync(FulfillmentCenterPlan plan, FulfillmentCenterAddress requested, IList<string> errors)
     {
         if (requested == null)
@@ -217,7 +210,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // One of the platform's countries, by its ISO 3166-1 alpha-3 code; its name comes from the platform.
     protected virtual async Task PlanCountryAsync(FulfillmentCenterPlan plan, IList<string> errors, Address address, string requested)
     {
         if (requested == null)
@@ -249,8 +241,7 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // The region to plan: the one the call names. A region belongs to its country, so a call that moves the center to
-    // another country and names none clears the old country's region: "".
+    // A region belongs to its country: a call that moves the center to another country and names none clears it.
     protected virtual string GetPlannedRegion(FulfillmentCenterAddress requested, string previousCountryCode, Address address)
     {
         if (requested.Region != null || address.CountryCode.EqualsIgnoreCase(previousCountryCode))
@@ -261,8 +252,6 @@ public class FulfillmentCenterPlanner(
         return string.Empty;
     }
 
-    // One of the platform's regions of the country, by its code or name, when the platform has regions for it; any text
-    // otherwise. "" clears it.
     protected virtual async Task PlanRegionAsync(FulfillmentCenterPlan plan, IList<string> errors, Address address, string requested)
     {
         if (requested == null)
@@ -287,8 +276,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // The region a text names: one of the platform's regions of the country, by its code or name, when the platform has
-    // regions for it, else the text itself. The error says why the text names no region.
     protected virtual async Task<(string Id, string Name, string Error)> ResolveRegionAsync(Address address, string text)
     {
         var regions = string.IsNullOrEmpty(address.CountryCode) ? [] : await countriesService.GetCountryRegionsAsync(address.CountryCode) ?? [];
@@ -306,7 +293,6 @@ public class FulfillmentCenterPlanner(
                 $"its name, such as {regions[0].Id} or {regions[0].Name}.");
     }
 
-    // A text field: left out keeps it, "" clears an optional one, and a required one cannot be cleared.
     protected virtual void PlanText(FulfillmentCenterPlan plan, IList<string> errors, string field, string current, string requested, bool required,
         int maxLength, Action<string> set)
     {
@@ -336,8 +322,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // The store's link: "main" makes the center the store's main one, "additional" adds it to the store's other centers.
-    // A link the store has already changes nothing.
     protected virtual async Task PlanLinkAsync(FulfillmentCenterPlan plan, Store store, string link)
     {
         plan.Link = link;
@@ -348,8 +332,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // The center becomes the store's main one; false when it is already. The center that was the main one stops counting
-    // for the store, unless it is one of its additional centers.
     protected virtual async Task<bool> PlanMainLinkAsync(FulfillmentCenterPlan plan, Store store)
     {
         var centerId = plan.Center.Id;
@@ -373,7 +355,6 @@ public class FulfillmentCenterPlanner(
         return true;
     }
 
-    // The center joins the store's additional centers; false when the store has it already.
     protected virtual bool PlanAdditionalLink(FulfillmentCenterPlan plan, Store store)
     {
         var centerId = plan.Center.Id;
@@ -407,8 +388,7 @@ public class FulfillmentCenterPlanner(
         store.AdditionalFulfillmentCenterIds = additional;
     }
 
-    // The stores that sell from an existing center: a change of its fields reaches them all. The user's readable stores are
-    // named, the others counted; the approved run's answer is kept for the requester, so it counts them all.
+    // Readable stores are named, others counted; an approved run's answer goes to the requester, so it counts them all.
     protected virtual async Task AddStoresAsync(ClaimsPrincipal user, FulfillmentCenterPlan plan)
     {
         var stores = plan.IsNewCenter ? [] : await GetStoresAsync(plan.Center.Id);
@@ -422,7 +402,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // The stores that sell from an existing center.
     protected virtual async Task<IList<Store>> GetStoresAsync(string centerId)
     {
         var stores = await storeCenters.GetStoresByCenterAsync([centerId]);
@@ -430,8 +409,7 @@ public class FulfillmentCenterPlanner(
         return stores.TryGetValue(centerId, out var found) ? found : [];
     }
 
-    // Two centers of one name are easy to confuse in the back office and in answers. A platform has few centers: every one
-    // is read, as a keyword search pages and matches in the database's case.
+    // A platform has few centers: every one is read, as a keyword search pages and matches in the database's case.
     protected virtual async Task AddNameWarningAsync(FulfillmentCenterPlan plan)
     {
         if (!plan.IsNewCenter && !plan.CenterChanges.Any(x => x.Field == "name"))
@@ -450,7 +428,6 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    // "B2B-store (main), Foo (additional) and 2 other stores", "2 stores" or "no store".
     protected virtual string DescribeStores(ClaimsPrincipal user, string centerId, IList<Store> stores)
     {
         var named = stores
@@ -473,7 +450,6 @@ public class FulfillmentCenterPlanner(
         };
     }
 
-    // "2 stores", "1 store" or "no store".
     protected virtual string CountStores(int count)
     {
         return count switch
@@ -494,7 +470,6 @@ public class FulfillmentCenterPlanner(
         return change;
     }
 
-    // A trimmed text, or null for an empty one.
     protected static string Clean(string value)
     {
         return value.WhiteSpaceToNull()?.Trim();
