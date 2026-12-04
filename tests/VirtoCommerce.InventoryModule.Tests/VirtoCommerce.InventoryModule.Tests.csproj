@@ -17,7 +17,7 @@
     
     
     <PackageReference Include="System.Linq.Async" Version="7.0.0" />
-    <PackageReference Include="VirtoCommerce.MCP.Testing" Version="3.1004.0" />
+    <PackageReference Include="VirtoCommerce.MCP.Testing" Version="3.1005.0-alpha.32-vcst-6920-catalog-manager-toolset" />
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="xunit.v3.runner.console" Version="3.2.2">
       <PrivateAssets>all</PrivateAssets>

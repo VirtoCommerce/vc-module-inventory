@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -42,13 +41,6 @@ public class FulfillmentCenterTools(
 {
     public const string ListToolName = "list_fulfillment_centers";
     public const string SetUpToolName = "set_up_fulfillment_center";
-
-    // Inputs are read with the names the agent sees. A field the center does not have is refused, not ignored, so a
-    // misspelled field never changes nothing silently.
-    private static readonly JsonSerializerOptions _inputOptions = new(McpSerialization.Options)
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    };
 
     [McpServerTool(Name = ListToolName, ReadOnly = true, Destructive = false, Idempotent = true)]
     [McpPermission(InventoryPermissions.FulfillmentRead)]
@@ -185,13 +177,15 @@ public class FulfillmentCenterTools(
 
         try
         {
-            return center.Deserialize<FulfillmentCenterInput>(_inputOptions);
+            // Read with the names the agent sees; a field the center does not have is refused, not ignored, so a misspelled
+            // field never changes nothing silently.
+            return center.Deserialize<FulfillmentCenterInput>(McpSerialization.StrictOptions);
         }
         catch (JsonException ex)
         {
             var at = string.IsNullOrEmpty(ex.Path) || ex.Path == "$" ? "center" : $"center{ex.Path.TrimStart('$')}";
 
-            throw new McpException(ex.Message.Contains("could not be mapped", StringComparison.Ordinal)
+            throw new McpException(McpSerialization.TryGetUnmappedMember(ex, out _)
                 ? $"{at}: not a field it takes. The tool's description lists the fields."
                 : $"{at}: a value of the wrong kind. The tool's description lists the fields.");
         }
