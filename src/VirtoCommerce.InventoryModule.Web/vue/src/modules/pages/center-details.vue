@@ -249,9 +249,8 @@ const bladeToolbar = ref<IBladeToolbar[]>([
     async clickHandler() {
       if (!(await showConfirmation(t("INVENTORY.ALERTS.DELETE_CENTER", { name: item.value.name })))) return;
       await (await client()).deleteFulfillmentCenters([param.value!]);
-      form.setBaseline();
       callParent("reload");
-      await closeSelf();
+      await closeSelf({ force: true });
     },
   },
 ]);

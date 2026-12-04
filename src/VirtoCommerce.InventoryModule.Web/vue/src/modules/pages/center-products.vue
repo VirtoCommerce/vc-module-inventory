@@ -72,8 +72,8 @@ import {
   useDataTableSort,
   useFunctions,
   usePermissions,
-  type GlobalFilterConfig,
   type IBladeToolbar,
+  type SearchBarField,
   type SearchBarView,
 } from "@vc-shell/framework";
 import { VcBlade, VcColumn, VcDataTable } from "@vc-shell/framework/ui";
@@ -115,10 +115,9 @@ const { loading, action: load } = useAsync(async () => {
 });
 
 // the API can only narrow to products in stock (withPositiveQuantityOnly), so the filter is an "In stock only" toggle
-// VcDataTable types global-filters as GlobalFilterConfig[], which lacks the search bar's toggle field
-const globalFilters = computed(
-  () => [{ id: "inStockOnly", label: t("INVENTORY.PRODUCTS.IN_STOCK_ONLY"), filter: { toggle: true } }] as unknown as GlobalFilterConfig[],
-);
+const globalFilters = computed<SearchBarField[]>(() => [
+  { id: "inStockOnly", label: t("INVENTORY.PRODUCTS.IN_STOCK_ONLY"), filter: { toggle: true } },
+]);
 const searchViews = computed<SearchBarView[]>(() => [
   { id: "inStock", name: t("INVENTORY.PRODUCTS.COLUMNS.IN_STOCK"), values: { inStockOnly: true }, default: true },
 ]);

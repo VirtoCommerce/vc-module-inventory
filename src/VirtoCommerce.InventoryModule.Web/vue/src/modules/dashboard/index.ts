@@ -7,7 +7,7 @@ import LowStockWidget from "./LowStockWidget.vue";
 
 registerDashboardWidget({
   id: "inventory-low-stock",
-  name: "Low stock",
+  name: "INVENTORY.DASHBOARD.LOW_STOCK.TITLE",
   component: markRaw(LowStockWidget),
   size: { width: 8, height: 6 },
   position: { x: 0, y: 16 },
