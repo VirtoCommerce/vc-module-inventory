@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
@@ -427,6 +428,41 @@ public class FulfillmentCenterToolsTests
         Assert.Contains("store.store-x.main_fulfillment_center_id: fc-main -> fc-new-5", ChangesWithFrom(result.Json));
     }
 
+    // The store a call links sells from the center after the change: the answer names it, also for a new center, and
+    // the approved run's answer counts it.
+    [Fact]
+    public async Task SetUp_ANewCenterLinkedToAStore_IsSoldByThatStore()
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        await using var harness = CreateHarness(data);
+        var arguments = new { center = new { name = "Dallas Branch", address = _dallas }, store_id = StoreX, link = "main" };
+
+        // Act
+        var requested = await CallAsync(harness, LinkerOfStoreX(), SetUp, arguments);
+        var approved = await CallAsync(harness, LinkerOfStoreX(), SetUp, arguments, _approved);
+
+        // Assert
+        Assert.Equal("Store X (main, linked by this change)", requested.Json.GetProperty("sold_by").GetString());
+        Assert.DoesNotContain(Warnings(requested.Json), x => x.StartsWith("The change reaches", StringComparison.Ordinal));
+        Assert.Equal("1 store", approved.EnsureSucceeded().Json.GetProperty("sold_by").GetString());
+    }
+
+    // A store that sells from the center already and gets another link counts once, with the link the call gives it.
+    [Fact]
+    public async Task SetUp_ANewLinkOfAStoreThatSellsFromTheCenter_NamesTheStoreOnce()
+    {
+        // Arrange
+        var data = new InventorySetupTestData();
+        await using var harness = CreateHarness(data);
+
+        // Act
+        var result = await CallAsync(harness, LinkerOfStoreX(), SetUp, new { center = new { id = ExtraCenter }, store_id = StoreX, link = "main" });
+
+        // Assert
+        Assert.Equal("Store X (main, linked by this change) and 2 other stores", result.Json.GetProperty("sold_by").GetString());
+    }
+
     // Design section 9: linking changes the store, which the catalog manager's role may not.
     [Fact]
     public async Task SetUp_LinkWithoutStoreUpdate_IsRefused_NamingTheStoreSetup()
@@ -490,7 +526,7 @@ public class FulfillmentCenterToolsTests
         var result = await CallAsync(harness, LinkerOfStoreX(), SetUp, new { center = new { id = OtherCenter }, store_id = StoreX, link = "additional" });
 
         // Assert
-        Assert.Equal("1 store", result.Json.GetProperty("sold_by").GetString());
+        Assert.Equal("Store X (additional, linked by this change) and 1 other store", result.Json.GetProperty("sold_by").GetString());
         Assert.Empty(Warnings(result.Json));
     }
 

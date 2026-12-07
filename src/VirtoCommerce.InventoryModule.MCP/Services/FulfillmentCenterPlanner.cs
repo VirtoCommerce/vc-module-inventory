@@ -389,12 +389,14 @@ public class FulfillmentCenterPlanner(
     }
 
     // Readable stores are named, others counted; an approved run's answer goes to the requester, so it counts them all.
+    // The store the call links counts once, with the link the call gives it: it sells from the center so after the change.
     protected virtual async Task AddStoresAsync(ClaimsPrincipal user, FulfillmentCenterPlan plan)
     {
         var stores = plan.IsNewCenter ? [] : await GetStoresAsync(plan.Center.Id);
+        var others = plan.Store == null ? stores : stores.Where(x => !x.Id.EqualsIgnoreCase(plan.Store.Id)).ToList();
 
-        plan.StoreCount = stores.Count;
-        plan.SoldBy = plan.IsApprovedRun ? CountStores(stores.Count) : DescribeStores(user, plan.Center.Id, stores);
+        plan.StoreCount = others.Count + (plan.Store == null ? 0 : 1);
+        plan.SoldBy = plan.IsApprovedRun ? CountStores(plan.StoreCount) : DescribeStores(user, plan.Center.Id, others, plan.Store, plan.Link);
 
         if (stores.Count > 0 && plan.CenterChanges.Count > 0)
         {
@@ -428,14 +430,22 @@ public class FulfillmentCenterPlanner(
         }
     }
 
-    protected virtual string DescribeStores(ClaimsPrincipal user, string centerId, IList<Store> stores)
+    // linked: the store the call links, named with the link it gets; null when there is none.
+    protected virtual string DescribeStores(ClaimsPrincipal user, string centerId, IList<Store> stores, Store linked, string link)
     {
-        var named = stores
-            .Where(x => access.CanReadStore(user, x.Id))
-            .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(x => $"{x.Name} ({(storeCenters.IsMainCenter(x, centerId) ? MainLink : AdditionalLink)})")
+        var labeled = stores.Select(x => (Store: x, Link: storeCenters.IsMainCenter(x, centerId) ? MainLink : AdditionalLink)).ToList();
+
+        if (linked != null)
+        {
+            labeled.Add((linked, $"{link}, linked by this change"));
+        }
+
+        var named = labeled
+            .Where(x => access.CanReadStore(user, x.Store.Id))
+            .OrderBy(x => x.Store.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => $"{x.Store.Name} ({x.Link})")
             .ToList();
-        var others = stores.Count - named.Count;
+        var others = labeled.Count - named.Count;
 
         if (named.Count == 0)
         {
