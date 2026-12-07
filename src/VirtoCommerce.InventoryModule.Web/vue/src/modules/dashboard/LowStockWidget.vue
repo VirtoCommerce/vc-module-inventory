@@ -52,12 +52,11 @@
                 {{ row.location }}
               </td>
               <td>
-                <div
+                <VcStatus
                   v-if="row.stock <= 0"
-                  class="dash-inline"
+                  variant="danger"
+                  >{{ $t("INVENTORY.DASHBOARD.LOW_STOCK.OUT") }}</VcStatus
                 >
-                  <VcStatus variant="danger">{{ $t("INVENTORY.DASHBOARD.LOW_STOCK.OUT") }}</VcStatus>
-                </div>
                 <div
                   v-else
                   class="low-stock__bar"
