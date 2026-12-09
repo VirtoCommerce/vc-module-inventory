@@ -44,6 +44,7 @@
     <ProjectReference Include="..\VirtoCommerce.InventoryModule.Data.PostgreSql\VirtoCommerce.InventoryModule.Data.PostgreSql.csproj" />
     <ProjectReference Include="..\VirtoCommerce.InventoryModule.Data.SqlServer\VirtoCommerce.InventoryModule.Data.SqlServer.csproj" />
     <ProjectReference Include="..\VirtoCommerce.InventoryModule.Data\VirtoCommerce.InventoryModule.Data.csproj" />
+    <ProjectReference Include="..\VirtoCommerce.InventoryModule.MCP\VirtoCommerce.InventoryModule.MCP.csproj" />
   </ItemGroup>
   <!-- Admin Shell plugin: built from vue/ into plugins/admin-shell/ before publish, so vc-build Compress (locally and in CI)
        packs it, as VirtoCommerce.SalesRep builds its storefront plugin. SkipAdminShellPlugin=true leaves it out. -->
