@@ -8,6 +8,8 @@ namespace VirtoCommerce.InventoryModule.Core
     [ExcludeFromCodeCoverage]
     public static class ModuleConstants
     {
+        public const string ModuleId = "VirtoCommerce.Inventory";
+
         public static class Security
         {
             public static class Permissions
