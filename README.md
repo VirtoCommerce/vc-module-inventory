@@ -30,7 +30,7 @@ Without the MCP module, Inventory adds no tools and no permissions to any role; 
 
 ### The catalog manager's role
 
-Inventory adds these permissions to the Catalog module's catalog manager role (`InventoryRolePermissions`), which the MCP module's **Agent setup** screen creates:
+Inventory adds these permissions to the Catalog module's **Catalog manager (AI agents)** role (`InventoryRolePermissions`), which the MCP module's **Agent setup** screen creates:
 
 ```json
 ["inventory:access", "inventory:fulfillment:read", "inventory:fulfillment:edit"]
