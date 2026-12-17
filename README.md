@@ -24,7 +24,7 @@ With the [MCP module](https://github.com/VirtoCommerce/vc-module-mcp) installed,
 | Tool | What it does | Permission |
 | --- | --- | --- |
 | `list_fulfillment_centers` | The fulfillment centers with their addresses, and the stores that sell from each | `inventory:fulfillment:read` |
-| `set_up_fulfillment_center` | Creates a fulfillment center or changes one, and links it to a store | `inventory:fulfillment:edit` |
+| `set_up_fulfillment_center` | Creates a fulfillment center or changes one, and links it to a store | `inventory:fulfillment:edit`; linking also needs `store:update` |
 
 Without the MCP module, Inventory adds no tools and no permissions to any role; its parts still serve the stores' and products' setups.
 
@@ -36,7 +36,7 @@ Inventory adds these permissions to the Catalog module's catalog manager role (`
 ["inventory:access", "inventory:fulfillment:read", "inventory:fulfillment:edit"]
 ```
 
-`inventory:access` opens the Inventory screens the agent's answers link to, and the two others open the tools above. The `stock` part adds `inventory:read` and `inventory:update` to the same role itself, and the `inventory` part adds `inventory:fulfillment:read` to the Store module's store administrator role.
+`inventory:access` opens the Inventory screens in the back office, and the two others open the tools above; linking a center to a store also needs `store:update`, which the catalog manager's role does not hold. The `stock` part adds `inventory:read` and `inventory:update` to the same role itself, and the `inventory` part adds `inventory:fulfillment:read` to the Store module's store administrator role.
 
 ## Documentation
 

@@ -11,9 +11,9 @@ public static class InventoryRolePermissions
     {
         return
         [
-            new McpRolePermission { Name = InventoryPermissions.Access, Reason = "The Inventory screens that the agent's answers link to." },
+            new McpRolePermission { Name = InventoryPermissions.Access, Reason = "Opens the Inventory screens in the back office." },
             new McpRolePermission { Name = InventoryPermissions.FulfillmentRead, Reason = "list_fulfillment_centers." },
-            new McpRolePermission { Name = InventoryPermissions.FulfillmentEdit, Reason = "set_up_fulfillment_center, which creates or changes a center and links it to a store." },
+            new McpRolePermission { Name = InventoryPermissions.FulfillmentEdit, Reason = "set_up_fulfillment_center, which creates or changes a center; linking it to a store also needs store:update, which this role does not hold." },
         ];
     }
 }
