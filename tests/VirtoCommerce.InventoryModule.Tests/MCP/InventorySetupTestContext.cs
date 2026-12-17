@@ -85,7 +85,8 @@ public static class InventorySetupTestContext
         return plans.Cast<StockPartPlan>().ToList();
     }
 
-    public static McpToolHarness CreateHarness(InventorySetupTestData data)
+    // configure: what a test adds, such as the declaration of another module's role.
+    public static McpToolHarness CreateHarness(InventorySetupTestData data, Action<IServiceCollection> configure = null)
     {
         return McpToolHarness.Create<McpAssemblyMarker>(services =>
         {
@@ -97,6 +98,7 @@ public static class InventorySetupTestContext
             services.AddSingleton<IMcpPageSizeResolver, FixedPageSizeResolver>();
             services.AddTransient<StoreCenters>();
             services.AddInventoryMcpServices();
+            configure?.Invoke(services);
         });
     }
 

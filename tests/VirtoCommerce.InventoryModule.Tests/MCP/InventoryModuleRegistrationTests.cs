@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 using Moq;
+using VirtoCommerce.CatalogModule.Core.MCP;
 using VirtoCommerce.CatalogModule.Core.MCP.ProductSetup;
 using VirtoCommerce.InventoryModule.Data.MCP;
 using VirtoCommerce.InventoryModule.Data.MCP.ProductSetup;
@@ -12,6 +13,7 @@ using VirtoCommerce.InventoryModule.MCP.Services;
 using VirtoCommerce.InventoryModule.Web;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Extensions;
+using VirtoCommerce.MCP.Core.Roles;
 using VirtoCommerce.Platform.Core.Modularity;
 using VirtoCommerce.StoreModule.Core.MCP.StoreSetup;
 using Xunit;
@@ -49,5 +51,32 @@ public class InventoryModuleRegistrationTests
         var tools = provider.GetServices<McpServerTool>().Where(x => x.IsInMcpScope(McpScopes.Admin)).Select(x => x.ProtocolTool.Name);
         string[] expected = mcpInstalled ? ["list_fulfillment_centers", "set_up_fulfillment_center"] : [];
         Assert.Equal(expected, tools.Order(StringComparer.Ordinal));
+    }
+
+    // Inventory's permissions in the catalog manager's role go with the tools: none without the MCP module.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Initialize_AddsInventorysPermissionsToTheCatalogManagerRole_OnlyWithTheMcpModule(bool mcpInstalled)
+    {
+        // Arrange
+        var moduleService = new Mock<IModuleService>();
+        moduleService.Setup(x => x.IsInstalled("VirtoCommerce.MCP")).Returns(mcpInstalled);
+        var module = new Module { Configuration = new ConfigurationBuilder().Build(), ModuleService = moduleService.Object };
+        var services = new ServiceCollection();
+        services.AddLogging();
+
+        // Act
+        module.Initialize(services);
+
+        // Assert
+        var additions = services.Where(x => x.ServiceType == typeof(McpRoleAddition)).Select(x => (McpRoleAddition)x.ImplementationInstance).ToList();
+        Assert.Equal(mcpInstalled ? 1 : 0, additions.Count);
+        if (mcpInstalled)
+        {
+            var addition = additions.Single();
+            Assert.Equal((CatalogManagerRole.Id, "VirtoCommerce.Inventory"), (addition.RoleId, addition.ModuleId));
+            Assert.Equal(["inventory:access", "inventory:fulfillment:read", "inventory:fulfillment:edit"], addition.Permissions.Select(x => x.Name));
+        }
     }
 }
